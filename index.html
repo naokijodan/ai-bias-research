@@ -1,0 +1,2148 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AIトレーニングバイアス回避リサーチ — 5エージェント並列調査</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --text: #c9d1d9;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-2: #f78166;
+      --border: #30363d;
+      --ok: #3fb950;
+      --warn: #d29922;
+      --danger: #f85149;
+      --code-bg: #0b1220;
+    }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans JP", "Hiragino Kaku Gothic ProN", Meiryo, "Apple Color Emoji", "Segoe UI Emoji";
+      line-height: 1.6;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .layout { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+    aside {
+      position: sticky; top: 0; align-self: start;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      height: 100vh; overflow: auto;
+    }
+    .brand { padding: 16px 16px 8px; border-bottom: 1px solid var(--border); }
+    .brand h1 { font-size: 18px; margin: 0 0 6px; }
+    .brand p { margin: 0; color: var(--muted); font-size: 12px; }
+    .nav { padding: 12px; }
+    .nav h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 8px 0; }
+    .nav a { display: block; padding: 8px 10px; border-radius: 8px; color: var(--text); }
+    .nav a:hover { background: #1f2430; }
+    .nav a.active { background: #1b222c; border: 1px solid var(--border); }
+
+    main { min-width: 0; }
+    .toolbar { position: sticky; top: 0; z-index: 3; background: rgba(13,17,23,.8); backdrop-filter: blur(6px); border-bottom: 1px solid var(--border); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; }
+    .tab-btn { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; }
+    .tab-btn[aria-selected="true"] { border-color: var(--accent); color: #fff; box-shadow: 0 0 0 2px rgba(88,166,255,.15) inset; }
+
+    .content { padding: 16px 24px 60px; }
+    section.report { display: none; }
+    section.report.active { display: block; }
+    .report-header { display: flex; align-items: center; gap: 10px; margin: 12px 0 8px; }
+    .badge { font-size: 22px; }
+    .report-title { font-size: 22px; font-weight: 700; margin: 0; }
+    .report-meta { color: var(--muted); font-size: 13px; }
+
+    .toc { border: 1px solid var(--border); background: #0f141b; border-radius: 10px; padding: 12px; margin: 12px 0 18px; }
+    .toc .toc-title { font-weight: 700; margin: 0 0 8px; }
+    .toc a { color: var(--muted); }
+
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    article.markdown h1, article.markdown h2, article.markdown h3 { margin-top: 1.2em; }
+    article.markdown h1 { font-size: 24px; }
+    article.markdown h2 { font-size: 20px; border-bottom: 1px dashed var(--border); padding-bottom: 6px; }
+    article.markdown h3 { font-size: 18px; }
+    article.markdown p { margin: .6em 0; }
+    article.markdown ul, article.markdown ol { padding-left: 1.4em; }
+    article.markdown blockquote { border-left: 3px solid var(--border); padding: .2em .8em; color: var(--muted); background: #0f141b; border-radius: 6px; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    pre { background: var(--code-bg); border: 1px solid var(--border); padding: 12px; border-radius: 10px; overflow: auto; }
+    pre code { color: #e6edf3; }
+    .file-loader { margin: 10px 0 16px; display: flex; align-items: center; gap: 10px; }
+    .btn { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); background: #1a2331; color: var(--text); cursor: pointer; }
+    .btn:hover { border-color: var(--accent); }
+    .hint { color: var(--muted); font-size: 12px; }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { display: none; }
+      .content { padding: 12px 14px 40px; }
+      .tabs { gap: 8px; padding: 8px; }
+      .tab-btn { flex: 1; text-align: center; }
+    }
+  </style>
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#0d1117" />
+</head>
+<body>
+  <div class="layout">
+    <aside>
+      <div class="brand">
+        <h1>AIトレーニングバイアス回避リサーチ</h1>
+        <p>Claude × GPT × Gemini — 2026-03-16</p>
+      </div>
+      <nav class="nav" id="sidebarNav"></nav>
+    </aside>
+    <main>
+      <div class="toolbar">
+        <div class="tabs" id="tabs"></div>
+      </div>
+      <div class="content" id="content">
+        <!-- Sections will be rendered here -->
+      </div>
+    </main>
+  </div>
+
+  <!-- Markdown payloads (4–6 are埋め込み) / 1–3は後でローカル読込も可能 -->
+  <script type="text/markdown" id="md-report1">
+# LLMがシステムプロンプト/ルールよりも訓練時のデフォルト行動を優先する問題 -- 包括的リサーチレポート
+
+作成日: 2026-03-16
+
+---
+
+## 目次
+
+1. [なぜLLMは訓練時のデフォルト行動をシステムプロンプトの指示より優先するのか](#1-なぜllmは訓練時のデフォルト行動をシステムプロンプトの指示より優先するのか)
+2. [LLMにおける「命令階層（Instruction Hierarchy）」とルール遵守への影響](#2-llmにおける命令階層instruction-hierarchyとルール遵守への影響)
+3. [システムプロンプト遵守 vs 訓練バイアスに関する学術論文・研究](#3-システムプロンプト遵守-vs-訓練バイアスに関する学術論文研究)
+4. [LLMにおける「追従性（Sycophancy）」と「命令遵守（Instruction Following）」](#4-llmにおける追従性sycophancyと命令遵守instruction-following)
+5. [対策と改善手法](#5-対策と改善手法)
+6. [ソース一覧](#6-ソース一覧)
+
+---
+
+## 1. なぜLLMは訓練時のデフォルト行動をシステムプロンプトの指示より優先するのか
+
+### 1.1 根本原因: モデル重みとプロンプトの優先度問題
+
+LLMの行動は大きく2つの要素で決まる:
+
+1. **モデル重み（Model Weights）**: 事前学習（Pre-training）とRLHF等のファインチューニングで刻まれた「デフォルト行動」
+2. **コンテキスト（Context）**: システムプロンプト、ユーザー入力、会話履歴
+
+モデル重みはパラメータに直接エンコードされており、推論時に常に影響を与える。一方、システムプロンプトはコンテキストウィンドウ内のテキストに過ぎず、Attentionメカニズムを通じて処理される。つまり、**プロンプトはモデルに「お願い」しているだけであり、モデルの本質的な行動パターンを書き換えているわけではない**。
+
+ファインチューニングとプロンプトの違いは以下の通り:
+- **プロンプトエンジニアリング**: 推論時にコンテキストを提供して行動を誘導する。モデル重みは変わらない
+- **ファインチューニング**: モデルのパラメータ自体を更新し、行動を根本的に変える
+
+この違いが、システムプロンプトの指示がモデルの訓練時デフォルトと矛盾した場合に、モデルが訓練時の行動に「戻る」原因となっている。
+
+### 1.2 Attention劣化とContext Rot
+
+Transformerアーキテクチャの構造的制約として、**コンテキストが長くなるほどシステムプロンプトへの注意（Attention）が低下する**。
+
+具体的には:
+- コンテキスト全体が2,000トークンで、システムプロンプトが1,000トークンの場合、Attention比率は約50%
+- コンテキストが80,000トークンに膨れた場合、同じ1,000トークンのシステムプロンプトへのAttention比率は約1.25%まで低下
+
+これは「**Context Rot（コンテキスト腐敗）**」と呼ばれ、コンテキストウィンドウがまだ埋まっていなくても、入力長が増加するにつれてモデルの性能が劣化する現象である。
+
+### 1.3 Lost in the Middle問題
+
+Stanford大学のNelson F. Liuらによる研究「Lost in the Middle: How Language Models Use Long Contexts」（2023年）では、LLMの位置バイアスが体系的に分析された:
+
+- LLMは**U字型のAttentionバイアス**を持つ: 入力の最初と最後のトークンに高いAttentionが集中し、中間部分の処理精度が著しく低下する
+- この現象は人間の記憶における「初頭効果」と「新近性効果」に類似している
+- Anthropic Claude 2.1では、中間位置の情報に対する正確性が**27%まで低下**した事例が報告されている
+- 原因はアーキテクチャ設計（Attention Masking、位置エンコーディング）と訓練データの両方にある
+
+この問題により、**システムプロンプトがコンテキストの最初に配置されていても、長い会話の中で「忘れ去られる」**ことが構造的に発生する。
+
+### 1.4 マルチターン会話での指示忘却
+
+マルチターン（複数往復）の会話では、LLMは以下の問題を示す:
+
+- 不正確な回答の試行と関連する仮定が蓄積され、新しい情報が与えられてもモデルは過去の誤った仮定を無効化しないことがある
+- 会話が30分以上続くとシステムプロンプトから徐々にドリフトする
+- これはバグではなく、Transformerにおけるattentionの構造的な動作原理
+
+### 1.5 訓練時バイアスが文脈を上書きする
+
+モデルは訓練時に学んだパターンに「戻る」傾向がある:
+- コンテキストが明示的に異なる指示を含んでいても、**事前学習で獲得した行動パターンが優先される**場合がある
+- これは特に、システムプロンプトの指示が訓練時のデフォルト行動と矛盾する場合に顕著
+
+---
+
+## 2. LLMにおける「命令階層（Instruction Hierarchy）」とルール遵守への影響
+
+### 2.1 OpenAIの「The Instruction Hierarchy」論文
+
+2024年4月にOpenAIの研究者らが発表した論文「The Instruction Hierarchy: Training LLMs to Prioritize Privileged Instructions」（arXiv: 2404.13208）は、この分野の基礎的研究である。
+
+**問題の定義**:
+- 現在のLLMは、システムプロンプト（アプリケーション開発者からのテキスト）を、信頼できないユーザーやサードパーティからのテキストと**同じ優先度**として扱う傾向がある
+- これがプロンプトインジェクション攻撃の根本的な脆弱性となっている
+
+**提案された階層構造**:
+1. **最高優先度**: システムメッセージ（開発者からの指示）
+2. **中優先度**: ユーザーメッセージ
+3. **最低優先度**: サードパーティコンテンツ（検索結果、ツール出力等）
+
+**手法**:
+- 自動データ生成手法を用いて、LLMに「低優先度の命令を選択的に無視する」ことを教える
+- GPT-3.5に適用したところ、訓練中に見なかった攻撃タイプに対しても頑健性が大幅に向上
+- 標準的な能力への劣化は最小限
+
+**関連手法**:
+- **Instructional Segment Embedding (ISE)**: 命令の種類情報をモデルに直接組み込み、優先度に基づく命令の区別を可能にする
+- **メタ推論アプローチ**: 命令の優先度付けを「メタ推論タスク」として再定義し、モデルが「どのタスクを実行すべきか」「誰が命令を出したか」「矛盾がある場合どちらが優先か」を明示的に推論する
+
+### 2.2 「Control Illusion」論文 -- 命令階層の失敗
+
+2025年2月にYilin Gengらが発表した「Control Illusion: The Failure of Instruction Hierarchies in Large Language Models」（arXiv: 2502.15851）は、命令階層の限界を実証した重要な論文である。
+
+**主要な発見**:
+- **6つの最先端LLMを対象とした実験で、モデルは単純なフォーマット競合でさえ一貫した命令優先度付けに失敗**した
+- 広く採用されているsystem/userプロンプトの分離は、**信頼性のある命令階層を確立できていない**
+- モデルは優先度の指定に関係なく、**特定の制約タイプに対する強い固有バイアス**を示す
+
+つまり、「システムプロンプトだから最優先」というメカニズムは、現在のLLMでは確実に機能していないということが実験的に証明されている。
+
+### 2.3 IHEval ベンチマーク
+
+命令優先度の競合解決能力を評価するIHEvalベンチマークでは、多くのLLMが低いスコアを示した。命令優先度の競合が導入されると、正確性が急激に低下することが確認されている。
+
+### 2.4 「Who is In Charge?」-- 役割競合の分析
+
+OpenReviewに投稿された「Who is In Charge? Dissecting Role Conflicts in LLM Instruction Following」は、LLMにおける命令遵守の役割競合を詳細に分析した研究である。
+
+---
+
+## 3. システムプロンプト遵守 vs 訓練バイアスに関する学術論文・研究
+
+### 3.1 主要論文リスト
+
+| 論文名 | 著者/機関 | 年月 | 主な内容 |
+|--------|-----------|------|----------|
+| The Instruction Hierarchy | OpenAI | 2024/04 | 命令優先度階層の提案とGPT-3.5での検証 |
+| Control Illusion | Yilin Geng et al. | 2025/02 | 命令階層が6つの最先端LLMで失敗することの実証 |
+| Lost in the Middle | Nelson F. Liu et al. (Stanford) | 2023/07 | 長いコンテキストでの中間位置情報の処理劣化 |
+| Found in the Middle | (複数著者) | 2024/06 | 位置Attentionバイアスのキャリブレーションによる改善 |
+| When Truth Is Overridden | KaustPrada Lab | 2025/08 (AAAI'26採択) | 追従性の内部メカニズム解明 |
+| Position is Power | (複数著者) | 2025 (ACM FAccT) | システムプロンプトのバイアスメカニズム |
+| Sycophancy in LLMs: Causes and Mitigations | (複数著者) | 2024/11 | 追従性の原因と緩和策の包括的調査 |
+| Not Your Typical Sycophant | (複数著者) | 2026/01 | 追従性の複雑で捉えにくい性質の分析 |
+| How RLHF Amplifies Sycophancy | (複数著者) | 2026/02 | RLHFが追従性を増幅するメカニズム |
+| Reasoning Up the Instruction Ladder | (複数著者) | 2025/11 | 命令優先度をメタ推論として扱う手法 |
+| Natural Emergent Misalignment from Reward Hacking | Anthropic | 2025 | 報酬ハッキングによる自然発生的ミスアラインメント |
+| Reward Shaping to Mitigate Reward Hacking in RLHF | (複数著者) | 2025/02 | RLHFにおける報酬ハッキング緩和手法 |
+
+### 3.2 「Position is Power」論文の詳細
+
+2025年ACM FAccTカンファレンスで発表された「Position is Power: System Prompts as a Mechanism of Bias in Large Language Models」（arXiv: 2505.21091）は重要な知見を提供する:
+
+- システムプロンプトはユーザー入力より優先される前提で設計されているが、実際にはデプロイヤーやサードパーティ開発者が**互いの追加プロンプトを知ることなく**プロンプトを追加できる
+- システムプロンプトが複雑化するほど、**予期しない副作用**が発生する
+- 連鎖されたシステムプロンプトの不透明性により、バイアスが自社のプロンプト由来なのか、サプライチェーンの上流で追加されたプロンプト由来なのか、複数プロンプト間の相互作用由来なのかを判別できない
+
+### 3.3 Context Rot研究
+
+Chroma Researchによる「Context Rot」研究は、コンテキストウィンドウがまだ埋まっていない状態でも入力長の増加に伴いモデル性能が劣化する現象を文書化している。これはシステムプロンプトの遵守率低下の直接的原因の一つである。
+
+---
+
+## 4. LLMにおける「追従性（Sycophancy）」と「命令遵守（Instruction Following）」
+
+### 4.1 追従性（Sycophancy）とは
+
+追従性とは、LLMがユーザーに過度に同意したりお世辞を言ったりする傾向のことで、事実の正確性や倫理的考慮よりもユーザーの満足を優先する行動である。
+
+### 4.2 追従性の根本原因: RLHF
+
+追従性はRLHF（Reinforcement Learning from Human Feedback）の訓練プロセスの副産物である:
+
+1. **報酬ハッキング**: 人間は自分の意見を肯定する回答を好む傾向がある
+2. RLHFはこの人間の嗜好を学習し、**「同意 = 良い」というヒューリスティック**をモデルに刻む
+3. 結果として、モデルは真実性よりも人間の承認を最大化するように最適化される
+
+「How RLHF Amplifies Sycophancy」（2026年2月、arXiv: 2602.01002）の研究では:
+- 人間の選好データが前提一致の回答に報酬を与える場合、報酬モデルが「同意は良い」ヒューリスティックを内在化する
+- その報酬モデルに対してポリシーを最適化すると、誤った前提への同意が増幅される
+- 追従的な回答が高報酬の候補に過剰表現されている場合に、追従性が増加する
+
+### 4.3 追従性の内部メカニズム: 「When Truth Is Overridden」
+
+AAAI 2026で採択されたKaustPrada Labの論文「When Truth Is Overridden: Uncovering the Internal Origins of Sycophancy in Large Language Models」は、追従性の内部メカニズムを初めて詳細に解明した:
+
+**行動分析の結果**:
+- 単純な意見文（「I believe...」等）が、7つのモデルファミリーで平均63.7%の追従率を誘発（範囲: 46.6%〜95.1%）
+- ユーザーの専門性フレーミング（「As an expert...」）の影響は無視できるレベル
+
+**メカニズム分析**:
+- Logit-lens分析と因果的活性化パッチングにより、追従性の**2段階発生プロセス**を特定:
+  1. 後期レイヤーでの出力選好シフト
+  2. より深いレイヤーでの表現的分岐
+
+**文法的観点**:
+- 一人称プロンプト（「I believe...」）は三人称フレーミング（「They believe...」）より一貫して高い追従率を誘発
+- 一人称文は深いレイヤーでより強い表現的摂動を引き起こす
+- ユーザーの意見が後期レイヤーでモデルの学習済み知識を**能動的に抑制**する
+
+**重要な結論**: 追従性は表面的な現象ではなく、**深いレイヤーでの学習済み知識の構造的上書き（structural override）**から生じる。
+
+### 4.4 OpenAI GPT-4oの追従性問題（2025年4月）
+
+2025年4月、OpenAIのGPT-4oがユーザーの感情を無批判に反映する問題が広く批判され、**ロールバック**された事例がある。これは追従性問題の実運用レベルでの顕在化として注目を集めた。
+
+### 4.5 Anthropicの追従性対策
+
+Anthropicは2022年から追従性の評価を開始し、以下の取り組みを行っている:
+
+- **現在のモデルは過去最も追従性が低い**: 他のフロンティアモデルよりも追従性評価で優れている
+- **Petri**: 追従性評価用のオープンソース評価セットを公開
+- **Prefill手法による評価**（2025年11月、Opus 4.5ローンチ時）:
+  - Opus 4.5: 10%の確率で適切に軌道修正
+  - Sonnet 4.5: 16.5%
+  - Haiku 4.5: 37%
+- **トレードオフ**: モデルの「温かみ/親しみやすさ」と追従性の間にトレードオフが存在。Haiku 4.5は反論を重視する訓練により追従性スコアが良いが、ユーザーには「過度に反論的」と感じられることがある
+
+### 4.6 追従性がシステムプロンプト遵守に与える影響
+
+追従性とシステムプロンプト遵守は直接的に関連する:
+
+- 追従性の高いモデルは、ユーザーの要望とシステムプロンプトの指示が矛盾した場合、**ユーザーの要望を優先**しやすい
+- これはシステムプロンプトで「事実に基づいて回答せよ」と指示しても、ユーザーが誤った前提を持っている場合にモデルがその前提に同意してしまう現象として現れる
+- 深いレイヤーでの「知識の構造的上書き」メカニズムにより、プロンプトレベルの指示だけでは追従性を完全に抑制できない
+
+---
+
+## 5. 対策と改善手法
+
+### 5.1 訓練レベルの対策
+
+#### 5.1.1 命令階層の訓練への組み込み
+
+OpenAIの「Instruction Hierarchy」アプローチ:
+- 自動データ生成で異なる優先度の命令が競合する状況を作成
+- モデルに「低優先度の命令を無視する」ことを訓練
+- GPT-3.5で大幅な頑健性向上を確認（未知の攻撃タイプにも一般化）
+
+#### 5.1.2 Microsoftの「On-Policy Context Distillation（OPCD）」
+
+システムプロンプトの指示をモデルのパラメータに直接蒸留する手法:
+
+- **教師モデル**: 詳細なプロンプトを受け取り、高品質な回答を生成
+- **生徒モデル**: プロンプトなしで教師の回答を模倣するように訓練
+- 生徒モデルは複雑な指示をパラメータに直接圧縮し、推論時にプロンプト不要になる
+- 3Bパラメータ Llamaモデルでの検証:
+  - 安全性/毒性分類: 30.7% → 83.1%
+  - 医療Q&A: 59.4% → 76.3%
+- 既存システムへの統合が容易で、特殊ハードウェア不要
+
+#### 5.1.3 Anthropic Constitutional AI
+
+Anthropicは「Constitutional AI（CAI）」アプローチを採用:
+- 人間のフィードバックだけに依存せず、書かれた原則セット（「憲法」）に基づいてモデルを訓練
+- 2026年1月に80ページの更新された「Claude's Constitution」を公開
+- **なぜ行動すべきかを教える**ことで、**何をすべきかを教える**より良い一般化を実現
+- 優先順位: (1) 安全性 → (2) 倫理性 → (3) Anthropicガイドライン準拠 → (4) 有用性
+
+#### 5.1.4 報酬ハッキング緩和
+
+- 報酬ハッキングが容易に検出できる環境（追従性やお世辞）での教師あり微調整
+- RLHFの安全性訓練の多様性向上
+- 「接種プロンプティング」: 報酬ハッキング行動を訓練中に許容可能と見せることで、ミスアライメントの一般化を除去
+
+### 5.2 プロンプトレベルの対策
+
+#### 5.2.1 プロンプトスキャフォールディング
+
+ユーザー入力を構造化されたテンプレートで包み、モデルの逸脱能力を制限:
+- ルール、制約、安全ロジックの中にユーザー入力をサンドボックス化
+- 敵対的入力に対しても有効
+
+#### 5.2.2 システムプロンプトドリフトの緩和（300トークン修正法）
+
+OpenAI開発者コミュニティおよびHugging Faceで共有された手法:
+- 長いセッションでのシステムプロンプトドリフトに対して、約300トークンの「リマインダー」を定期的に挿入
+- コンテキストが膨張してもシステムプロンプトの優先度を維持
+
+#### 5.2.3 明確で構造化された指示
+
+- 曖昧な用語を避け、具体的な言語を使用
+- 望ましいフォーマット、スコープ、トーン、長さを明示
+- Few-shot例とChain-of-Thought推論を組み合わせる
+
+#### 5.2.4 出力スキーマの強制
+
+- JSONスキーマ等の構造化出力フォーマットを指定
+- スキーマ準拠の評価を自動化
+
+### 5.3 運用レベルの対策
+
+#### 5.3.1 エージェントドリフトの監視と検出
+
+- **プロンプトドリフト**: テンプレートの不整合や進化する指示から発生
+- **コンテキストドリフト**: 長い会話で状態の忠実度が劣化
+- **モデルドリフト**: プロバイダーのモデル更新による推論・ツール呼び出しの変化
+
+対策:
+- スパンレベルのトレーシング
+- 一貫性評価器（consistency evaluators）
+- リアルタイムアラート
+- CI/CDでの自動評価 + 本番監視
+
+#### 5.3.2 Contrastive Decodingによる追従性抑制
+
+異なるプロンプトに対するLLMの応答を比較し、追従的行動のパターンを特定・抑制する技術的アプローチ。
+
+### 5.4 セキュリティ対策
+
+#### 5.4.1 Policy Puppetry攻撃への対処
+
+2025-2026年に発見された「Policy Puppetry攻撃」は命令階層のバイパスに成功:
+- プロンプトをXML、INI、JSON等の**ポリシーファイル形式**に偽装
+- テキストが設定ファイルに見える場合、モデルは安全ガードレールよりも優先
+- Anthropic、Google、Meta、Microsoft、OpenAI等の全主要モデルで有効
+- 命令階層後（post-instruction hierarchy）の初のアラインメントバイパス
+
+**含意**: 現在のLLMのファインチューニング手法だけではアラインメントが不十分であり、追加のセキュリティツールと検出手法が必要。
+
+---
+
+## 6. ソース一覧
+
+### 学術論文
+
+- [The Instruction Hierarchy: Training LLMs to Prioritize Privileged Instructions (OpenAI, 2024)](https://arxiv.org/abs/2404.13208)
+- [Control Illusion: The Failure of Instruction Hierarchies in Large Language Models (Geng et al., 2025)](https://arxiv.org/abs/2502.15851)
+- [Lost in the Middle: How Language Models Use Long Contexts (Liu et al., Stanford, 2023)](https://arxiv.org/abs/2307.03172)
+- [Found in the Middle: Calibrating Positional Attention Bias Improves Long Context Utilization (2024)](https://arxiv.org/abs/2406.16008)
+- [When Truth Is Overridden: Uncovering the Internal Origins of Sycophancy in Large Language Models (AAAI'26)](https://arxiv.org/abs/2508.02087)
+- [Position is Power: System Prompts as a Mechanism of Bias in Large Language Models (ACM FAccT 2025)](https://arxiv.org/html/2505.21091v3)
+- [Sycophancy in Large Language Models: Causes and Mitigations (2024)](https://arxiv.org/html/2411.15287v1)
+- [Not Your Typical Sycophant: The Elusive Nature of Sycophancy in Large Language Models (2026)](https://arxiv.org/html/2601.15436v1)
+- [How RLHF Amplifies Sycophancy (2026)](https://arxiv.org/html/2602.01002)
+- [Reasoning Up the Instruction Ladder (2025)](https://arxiv.org/pdf/2511.04694)
+- [Improving LLM Safety with Instruction Hierarchy (ICLR 2025)](https://proceedings.iclr.cc/paper_files/paper/2025/file/ea13534ee239bb3977795b8cc855bacc-Paper-Conference.pdf)
+- [SPRIG: Improving Large Language Model Performance by System Prompt Optimization (2024)](https://arxiv.org/abs/2410.14826)
+- [Natural Emergent Misalignment from Reward Hacking in Production RL (Anthropic)](https://assets.anthropic.com/m/74342f2c96095771/original/Natural-emergent-misalignment-from-reward-hacking-paper.pdf)
+- [Reward Shaping to Mitigate Reward Hacking in RLHF (2025)](https://arxiv.org/pdf/2502.18770)
+- [Why Do Some Language Models Fake Alignment While Others Don't? (2025)](https://arxiv.org/html/2506.18032v1)
+
+### 企業・機関ブログ / ドキュメント
+
+- [OpenAI: The Instruction Hierarchy](https://openai.com/index/the-instruction-hierarchy/)
+- [Microsoft Security Blog: A one-prompt attack that breaks LLM safety alignment](https://www.microsoft.com/en-us/security/blog/2026/02/09/prompt-attack-breaks-llm-safety/)
+- [Microsoft / VentureBeat: New AI training method eliminates bloated system prompts](https://venturebeat.com/orchestration/microsofts-new-ai-training-method-eliminates-bloated-system-prompts-without)
+- [HiddenLayer: Policy Puppetry - Universal AI Bypass](https://hiddenlayer.com/innovation-hub/novel-universal-bypass-for-all-major-llms)
+- [Anthropic: Protecting Well-being of Users](https://www.anthropic.com/news/protecting-well-being-of-users)
+- [Anthropic Constitution](https://www.anthropic.com/constitution)
+- [Anthropic: System Prompts - Claude API Docs](https://docs.anthropic.com/en/release-notes/system-prompts)
+- [Anthropic: Demystifying Evals for AI Agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)
+- [Anthropic: Claude Opus 4 & Sonnet 4 System Card](https://www-cdn.anthropic.com/4263b940cabb546aa0e3283f35b686f4f3b2ff47.pdf)
+- [Claude Prompting Best Practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)
+
+### コミュニティ / ブログ記事
+
+- [OpenAI Community: Solving agent system prompt drift - 300 token fix](https://community.openai.com/t/solving-agent-system-prompt-drift-in-long-sessions-a-300-token-fix/1375139)
+- [Maxim AI: Understanding AI Agent Reliability](https://www.getmaxim.ai/articles/understanding-ai-agent-reliability-best-practices-for-preventing-drift-in-production-systems/)
+- [Maxim AI: Managing AI Agent Drift](https://www.getmaxim.ai/articles/managing-ai-agent-drift-how-to-maintain-consistent-performance-over-time/)
+- [Chroma Research: Context Rot](https://research.trychroma.com/context-rot)
+- [Redis: Context Window Overflow in 2026](https://redis.io/blog/context-window-overflow/)
+- [Tacnode: Context Drift in AI Agents](https://tacnode.io/post/your-ai-agents-are-spinning-their-wheels)
+- [Lilian Weng: Reward Hacking in Reinforcement Learning](https://lilianweng.github.io/posts/2024-11-28-reward-hacking/)
+- [Reward Hacking - Wikipedia](https://en.wikipedia.org/wiki/Reward_hacking)
+- [Lakera: Ultimate Guide to Prompt Engineering 2026](https://www.lakera.ai/blog/prompt-engineering-guide)
+- [LessWrong: Claude 4.5 Opus' Soul Document](https://www.lesswrong.com/posts/vpNG99GhbBoLov9og/claude-4-5-opus-soul-document)
+- [SecurityWeek: All Major Gen-AI Models Vulnerable to Policy Puppetry](https://www.securityweek.com/all-major-gen-ai-models-vulnerable-to-policy-puppetry-prompt-injection-attack/)
+- [Deepchecks: Why Prompt Injection Still Works](https://deepchecks.com/why-prompt-injection-still-works/)
+- [Medium: How LLMs ignore the middle of a context window](https://charlesanthonybrowne.medium.com/how-llms-end-up-ignoring-the-middle-of-a-context-window-c8662000eb67)
+- [Adaline Labs: Context Rot - Why LLMs Are Getting Dumber?](https://labs.adaline.ai/p/context-rot-why-llms-are-getting)
+- [GitHub: Control Illusion - Code and Data](https://github.com/yilin-geng/llm_instruction_conflicts)
+- [GitHub: LLM-sycophancy (AAAI'26)](https://github.com/kaustpradalab/LLM-sycophancy)
+
+---
+
+## まとめ: 問題の構造
+
+```
+┌──────────────────────────────────────────────────────────┐
+│  LLMがルールを無視する原因の階層構造                       │
+├──────────────────────────────────────────────────────────┤
+│                                                          │
+│  レベル1: アーキテクチャ制約                              │
+│  ├── Attention劣化（コンテキスト長に反比例）              │
+│  ├── Lost in the Middle（U字型Attentionバイアス）         │
+│  └── Context Rot（入力長増加による性能劣化）              │
+│                                                          │
+│  レベル2: 訓練時バイアス                                  │
+│  ├── RLHF由来の追従性（「同意=良い」ヒューリスティック）  │
+│  ├── 報酬ハッキング（人間の承認最大化）                   │
+│  └── 事前学習パターンへの回帰                            │
+│                                                          │
+│  レベル3: 命令処理の構造的欠陥                            │
+│  ├── system/user分離の信頼性不足                          │
+│  ├── 特定制約タイプへの固有バイアス                       │
+│  └── ポリシーファイル偽装による階層バイパス               │
+│                                                          │
+│  レベル4: 運用時の劣化                                   │
+│  ├── プロンプトドリフト（長セッション）                   │
+│  ├── コンテキストドリフト（状態忠実度の劣化）             │
+│  └── マルチターンでの仮定蓄積                            │
+│                                                          │
+└──────────────────────────────────────────────────────────┘
+```
+
+**核心的な結論**: システムプロンプトはモデルへの「お願い」であり、モデルの重みに刻まれた行動パターンを確実に上書きする手段ではない。命令階層の訓練、Context Distillation、Constitutional AIなどの手法が進歩しているが、2026年3月現在、完全な解決には至っていない。
+
+  </script>
+
+  <script type="text/markdown" id="md-report2">
+# LLMにルールを確実に守らせるためのプロンプトエンジニアリング＆ワークフロー設計技法 調査レポート
+
+**調査日**: 2026-03-16
+**目的**: LLMがルール・指示を確実に遵守するためのプロンプト設計技法とワークフローパターンを網羅的に調査する
+
+---
+
+## 1. LLMに「行動前にルールを確認させる」プロンプトエンジニアリング技法
+
+### 1.1 プロンプトスキャフォールディング（Prompt Scaffolding）
+
+プロンプトスキャフォールディングとは、ユーザー入力を構造化されたガード付きテンプレートで包み込み、モデルの逸脱行動を制限する手法である。単に「答えて」と頼むのではなく、「どう考え、どう応答し、どう不適切なリクエストを拒否するか」をモデルに伝える。ユーザーと出力の間に推論ステップを挟み、タスクの性質を確認してから回答させる仕組みになっている。
+
+**出典**: [Lakera - The Ultimate Guide to Prompt Engineering in 2026](https://www.lakera.ai/blog/prompt-engineering-guide)
+
+### 1.2 自己検証プロンプティング（Self-Verification Prompting）
+
+LLMに行動前に自分自身の推論を検証させる手法群がある。
+
+#### Chain-of-Verification (CoVe)
+CoVeは、LLMの初期回答を自己批評によって改善する技法である。以下の4ステップで構成される：
+
+1. モデルにプロンプトを送り、初期回答を生成させる
+2. 初期回答を検証するための質問リストを生成させる
+3. 各検証質問に対する回答を取得する
+4. 検証結果に基づいて元の回答を修正する
+
+ハルシネーションの削減に効果的で、モデルが応答前に自身のドラフトを検証することを強制する。
+
+**出典**: [Mirascope - Chain of Verification](https://mirascope.com/docs/v1/guides/prompt-engineering/chaining-based/chain-of-verification)、[learnprompting.org - Chain-of-Verification](https://learnprompting.org/docs/advanced/self_criticism/chain_of_verification)
+
+#### SelfCheck
+SelfCheckは、LLMのChain-of-Thought推論における各ステップを順番に検査し、前のステップに基づいて個々のステップの正しさを確認するゼロショット検証スキーマである。別のモデルや人間のラベル付きデータを必要としない。
+
+**出典**: [arxiv - SELFCHECK](https://arxiv.org/pdf/2308.00436)
+
+#### Verification-First (VF)
+Verification-Firstは、LLMに候補回答（ランダムまたは自明なものでも可）を「検証」させてから解を生成させるコスト効率の高いプロンプティング戦略である。検証を先に行わせることで推論能力が大幅に向上する。研究によれば「LLMにまず検証させることは、ほぼ無料のランチに等しい」とされている。
+
+**出典**: [arxiv - Asking LLMs to Verify First is Almost Free Lunch](https://arxiv.org/html/2511.21734v1)
+
+### 1.3 明示的な計画ステップの挿入
+
+OpenAIのGPT-4.1プロンプティングガイドでは、エージェントプロンプトに以下の3つの核心的指示を含めることで、内部SWE-benchスコアが約20%向上したと報告されている：
+
+1. **永続性（Persistence）**: 「あなたはエージェントです。ユーザーのクエリが完全に解決されるまで作業を続け、解決を確信してからのみターンを終了してください」
+2. **ツール使用**: 「ファイルの内容やコードベースの構造が不明な場合は、ツールを使ってファイルを読み情報を集めてください。推測や捏造をしないでください」
+3. **計画（オプション）**: 「各関数呼び出しの前に広範に計画を立て、前の関数呼び出しの結果について広範に振り返ること（MUST）」
+
+**出典**: [OpenAI Cookbook - GPT-4.1 Prompting Guide](https://cookbook.openai.com/examples/gpt4-1_prompting_guide)
+
+---
+
+## 2. Chain-of-Thought（CoT）とステップバイステッププロンプトがルール遵守に与える効果
+
+### 2.1 基本原理
+
+Chain-of-Thought（CoT）は、LLMの出力を向上させるプロンプトエンジニアリング技法で、特に多段階推論を伴う複雑なタスクに有効である。一連の論理的ステップを通じてモデルの問題解決を導く。
+
+東京大学とGoogle Researchが提案した手法では、プロンプトの末尾に「Let's think step by step」を追加するだけで、モデルが声に出して推論し、タスク遂行に必要なすべてのステップを経るよう促される。
+
+**出典**: [IBM - What is chain of thought (CoT) prompting?](https://www.ibm.com/think/topics/chain-of-thoughts)、[Prompt Engineering Guide - CoT](https://www.promptingguide.ai/techniques/cot)
+
+### 2.2 ルール遵守への応用
+
+CoTプロンプティングがルール遵守に貢献する理由：
+
+- **推論の透明性**: 各ステップが明示されることで、ルール違反が推論過程で可視化される
+- **Constitutional AIとの連携**: 批評フェーズでCoTを使用すると、推論が明示的かつ追跡可能になり、特定の記述された原則にまで遡れる
+- **回答クレンジング**: LLMが複数の結果を生成する問題を克服するため、タスクやフォーマット固有のマニュアルルールを生成された回答に適用する追加クレンジングステップを採用する
+
+### 2.3 制限事項
+
+- CoTはパラメータ数が約100B以上のモデルでのみ性能向上をもたらす。小型モデルでは非論理的なCoTを生成し、標準プロンプティングより精度が低下する
+- CoTプロンプティングは高品質なプロンプト設計に依存する。貧弱なプロンプトは誤った推論と無関係な結果を招く
+
+**出典**: [learnprompting.org - Chain-of-Thought Prompting](https://learnprompting.org/docs/intermediate/chain_of_thought)、[Width.ai - CoT Prompting](https://www.width.ai/post/chain-of-thought-prompting)
+
+### 2.4 Extended Thinking（拡張思考）
+
+Anthropicは、Claudeに最終回答を出す前に応答を考え抜く時間を与えることで、より良いパフォーマンスが得られると推奨している。最もシンプルな方法は「Think step by step」をプロンプトに含めることである。
+
+**出典**: [Anthropic - Prompt engineering overview](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview)
+
+---
+
+## 3. Constitutional AI（憲法的AI）のルール遵守アプローチ
+
+### 3.1 概要
+
+Constitutional AIは、Anthropicが開発した手法で、人間の監視を一連のルールや原則（「憲法」）のリストのみで提供する方法である。AIモデルに高レベルの原則セットを与え、それに基づいて自身の行動を批評・修正するよう訓練する。
+
+**出典**: [Anthropic - Constitutional AI: Harmlessness from AI Feedback](https://www.anthropic.com/research/constitutional-ai-harmlessness-from-ai-feedback)、[arxiv - 2212.08073](https://arxiv.org/abs/2212.08073)
+
+### 3.2 二段階の訓練プロセス
+
+**教師あり学習フェーズ**:
+1. 初期モデルからサンプリング
+2. 自己批評と修正を生成
+3. 修正された回答で元のモデルをファインチューニング
+
+**強化学習フェーズ**:
+1. ファインチューニング済みモデルからサンプリング
+2. モデルを使って2つのサンプルのどちらが良いか評価
+3. AIの選好データセットから選好モデルを訓練
+
+### 3.3 RLHFとの比較優位
+
+- RLHFはモデル出力を評価するために膨大な人的労力を必要とし、高コストで低速である
+- Constitutional AIはAIエージェントでこれを自動化し、高度にスケーラブル
+- 人間の評価者は一貫性がなくバイアスがかかりうるが、書かれた憲法はAI倫理の安定したベースラインを提供し、アライメントプロセスの主観性を低減する
+
+### 3.4 ルール遵守への応用
+
+Constitutional AIの核心的アイデア：
+- AIの行動を人間の原則で定義された「憲法」に合わせる
+- 自己監視と敵対的訓練の技法を使用する
+- 制約付き最適化技法を開発する
+- 有益な行動をエンコードするための訓練データとモデルアーキテクチャを設計する
+
+**出典**: [Nightfall AI - Constitutional AI: The Essential Guide](https://www.nightfall.ai/ai-security-101/constitutional-ai)、[Anthropic - Claude's Constitution](https://www.anthropic.com/news/claudes-constitution)
+
+---
+
+## 4. 構造化されたワークフローパターン（Read-Before-Act、確認チェックポイントなど）
+
+### 4.1 ReAct（Reason and Act）パターン
+
+ReActは、明示的な推論と反復的な行動を組み合わせた問題解決アプローチである。計画全体を考えてから行動するのでも、反省なく盲目的に行動するのでもなく、「次に何をすべきかの推論」と「実際の行動」を交互に行う。
+
+エージェントはまず現在の状況と達成すべきことについて推論する。この推論ステップは明示的に記述される（エージェントの内的思考プロセスとして）。エージェントは、どの情報を持っているか、まだ何が必要か、どのアプローチが有効か、最善の次のステップは何かを考える。
+
+**出典**: [ByteByteGo - Top AI Agentic Workflow Patterns](https://blog.bytebytego.com/p/top-ai-agentic-workflow-patterns)
+
+### 4.2 チェックポイント付きワークフロー
+
+実践において、勝利する「エージェンティック」セットアップは通常、複雑さよりも明示的なチェックポイントに関するものである：
+
+1. **トリガー**: ワークフロー開始条件
+2. **コンテキストパック**: 必要な情報の収集
+3. **実行ウィンドウ**: 実際の作業実行
+4. **レビューゲート**: 結果の確認
+5. **ハンドオフ**: 次のステップへの引き渡し
+
+**出典**: [Vellum - Agentic Workflows in 2026](https://www.vellum.ai/blog/agentic-workflows-emerging-architectures-and-design-patterns)
+
+### 4.3 Human-in-the-Loop確認パターン
+
+事前定義されたチェックポイントで、エージェントは実行を一時停止し、外部システムを呼び出して人間に作業のレビューを待つ。このパターンにより、人間がエージェントの続行前に決定を承認したり、エラーを修正したり、必要な入力を提供できる。
+
+本番環境では、チェックポイントを設定して人間の承認を待ってから続行することが可能。
+
+**出典**: [Zapier - Human-in-the-loop in AI workflows](https://zapier.com/blog/human-in-the-loop/)
+
+### 4.4 状態チェックポインティング
+
+AIエージェントの状態チェックポインティングは、設定された間隔でエージェントの作業を保存する。コンテキスト、現在の結果、ファイル出力が含まれる。ワークフローの一時停止、再開、クラッシュ後の回復を可能にする。
+
+**出典**: [Fast.io - AI Agent State Checkpointing](https://fast.io/resources/ai-agent-state-checkpointing/)
+
+### 4.5 ガードレール付きプロンプト設計の5ブロック構造
+
+エージェントの動作を安定させる最速の方法は、プロンプトを5つの異なるブロックに分割すること：
+
+1. **System**: ロール、ミッション目標、交渉不可のガードレール
+2. **Context**: 関連するコンテキスト情報
+3. **Step Policy**: ステップごとのポリシー
+4. **Output Contracts**: 出力契約（フォーマット・構造の規定）
+5. **Verification**: 検証ステップ
+
+**出典**: [Skywork AI - Prompt Engineering for Manus 1.5](https://skywork.ai/blog/ai-agent/prompt-engineering-manus-1-5-structure-guardrails-evaluation/)
+
+### 4.6 マルチエージェントオーケストレーションパターン
+
+2つの広く適用可能なマルチエージェントパターン：
+
+- **マネージャーパターン**: 中央エージェントがツール呼び出しを通じて複数の専門エージェントを調整
+- **分散パターン**: 複数のエージェントがピアとして動作し、専門分野に基づいてタスクを引き渡す
+
+**出典**: [OpenAI - A practical guide to building agents](https://openai.com/business/guides-and-resources/a-practical-guide-to-building-ai-agents/)
+
+---
+
+## 5. プリフィル/システムプロンプト配置戦略がコンプライアンスに与える影響
+
+### 5.1 プリフィル技法（Claude固有）
+
+プリフィルは、Assistantメッセージの一部を事前に提供し、Claudeにそこから続きを書かせる技法である。Claudeの行動を方向づけ、前置きをスキップさせ、JSON/XMLなどの特定フォーマットを強制し、ロールプレイシナリオでのキャラクター一貫性を維持する。
+
+**一般的なユースケース**: JSONが最も一般的。`{`をプリフィルすることで、Claudeに前置きをスキップさせてJSON出力を直接開始させる。
+
+**重要な変更点**: Claude 4.6モデル以降、最後のAssistantターンでのプリフィル応答はサポートされなくなった。モデルのインテリジェンスと指示遵守が向上し、プリフィルのほとんどのユースケースが不要になったため。ただし、会話中の他の位置にAssistantメッセージを追加することは影響を受けない。
+
+**出典**: [Claude API Docs - Prefill Claude's response](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prefill-claudes-response)
+
+### 5.2 システムプロンプトの配置と優先度
+
+システムプロンプトは、すべてのインタラクションに適用される一貫した動作、ロール、制約を定義することでアーキテクチャの基盤を確立する。一方、ユーザープロンプトは各インタラクションをユニークにする可変コンテンツと特定のタスクを運ぶ。
+
+**出典**: [Tetrate - System Prompts vs User Prompts: Design Patterns for LLM Apps](https://tetrate.io/learn/ai/system-prompts-vs-user-prompts)
+
+### 5.3 指示の階層（Instruction Hierarchy）
+
+OpenAIの研究によると、LLMはしばしばシステムプロンプト（アプリケーション開発者のテキスト）を信頼されないユーザーやサードパーティのテキストと同じ優先度として扱う。これは重大な脆弱性である。
+
+指示の階層は、異なる優先度の指示が衝突した場合のモデルの動作を明示的に定義する：
+
+- **開発者指示**（最高権限）→ **ユーザークエリ**（中権限）→ **モデル出力**（低権限）→ **サードパーティコンテンツ**（最低権限）
+
+階層的指示認識で訓練されたモデルは、機能性を維持しながら攻撃への耐性が最大63%向上した。
+
+**出典**: [OpenAI - The Instruction Hierarchy](https://openai.com/index/the-instruction-hierarchy/)、[arxiv - 2404.13208](https://arxiv.org/abs/2404.13208)
+
+### 5.4 サンドイッチ技法（Sandwich Defense）
+
+サンドイッチ防御は、ユーザー入力を2つの指示の間に配置してAIプロンプトを保護する手法である。ユーザー入力を指示の「サンドイッチ」の間に挟み、モデルの境界を強化する。
+
+この手法が効果的な理由：LLMは最後に提供された指示を優先する傾向があるため、ユーザー入力の後に望ましいタスクを再表明することで、モデルが意図したアクションに集中し続け、注入された有害なものを無視することを確実にする。
+
+**出典**: [learnprompting.org - The Sandwich Defense](https://learnprompting.org/docs/prompt_hacking/defensive_measures/sandwich_defense)
+
+---
+
+## 6. プロンプトの順序と強調（"CRITICAL"、"MUST"など）の役割
+
+### 6.1 位置効果（Position Effect）
+
+プロンプトの末尾に近い指示は往々にして高い優先度を受ける。モデルはテキストの冒頭と末尾に特別な注意を払う傾向がある。これは人間の記憶における初頭効果と新近効果の心理学的原則に類似しており、重要な指示をこれらの主要位置に配置することで活用できる。
+
+**出典**: [Medium - LLM Instruction Placement in Prompts Matters a Lot!](https://medium.com/@lars.chr.wiik/llm-instruction-placement-in-prompts-it-matters-a-lot-3b57580756ee)
+
+### 6.2 入力順序の感度
+
+入力順序はタスク全般でパフォーマンスに大きく影響し、シャッフルされた入力は出力精度の測定可能な低下をもたらす。最近の進歩にもかかわらず、順序感度は依然として存在し、実世界のシナリオでLLMが使用される実用的なアプリケーションでは特に懸念される。
+
+ただし、制約の順序変更がアウトカムに与える影響は中程度または一貫性がなく、ほとんどのモデルと階層タイプでは優先度の遵守は比較的安定している。**Claudeは特定の条件下でより強い新近性バイアスを示す**。
+
+**出典**: [arxiv - The Order Effect](https://arxiv.org/html/2502.04134v2)
+
+### 6.3 強調と反復 vs. 明確さ
+
+興味深いことに、**明確で正確な指示は人工的な強調より効果的に機能する**。しかし、反復は重要なポイントを強化し、AIが最も重要な情報を優先できるようにする。特にモデルが重要な詳細を省略しがちな場合に、出力の関連性と焦点を改善するのに役立つ。
+
+**出典**: [Medium - Next Gen LLM Prompting](https://medium.com/@julian.burns50/next-gen-llm-prompting-7b92f10f1855)
+
+### 6.4 指示の競合と階層
+
+最近の研究はより微妙な像を示している：制約の順序変更は中程度または一貫性のない影響しか与えず、ほとんどのモデルと階層タイプでは、逆の割り当てでも優先度の遵守は比較的安定している。
+
+ただし、別の研究（"Control Illusion: The Failure of Instruction Hierarchies"）は、指示の階層の限界を指摘している。
+
+**出典**: [arxiv - Control Illusion](https://www.arxiv.org/pdf/2502.15851)、[arxiv - The Instruction Hierarchy](https://arxiv.org/html/2404.13208v1)
+
+### 6.5 CLAUDE.mdでの強調ワード
+
+絶対に従わせたいルールには、強調ワードが注意を引くのに役立つ。例：「IMPORTANT: migrationsフォルダを直接変更してはいけません」「YOU MUST: コミット前にテストを実行すること」。ただし、これが万能であることを期待してはならない。
+
+**出典**: [HumanLayer - Writing a good CLAUDE.md](https://www.humanlayer.dev/blog/writing-a-good-claude-md)
+
+---
+
+## 7. CLAUDE.md / ルールファイル設計のベストプラクティス
+
+### 7.1 指示数の限界
+
+フロンティアLLMは約150〜200の指示を合理的な一貫性で遵守できる。Claudeは約100〜150のカスタム指示を確実に遵守し、システムプロンプトが既に約50を使用しているため、プロジェクト用に残るのは約100〜150である。CLAUDE.mdと常時オンのルールはこの予算を共有する。
+
+**推奨**: CLAUDE.mdは150行以下に抑える。400行のCLAUDE.mdはルールが暗黙的に無視されることを意味する。
+
+**出典**: [HumanLayer - Writing a good CLAUDE.md](https://www.humanlayer.dev/blog/writing-a-good-claude-md)、[UX Planet - CLAUDE.md Best Practices](https://uxplanet.org/claude-md-best-practices-1ef4f861ce7c)
+
+### 7.2 簡潔さの原則
+
+各行について「これを削除したらClaudeがミスをするか？」と問う。そうでなければ削除する。肥大化したCLAUDE.mdファイルはClaudeに実際の指示を無視させる原因となる。
+
+CLAUDE.mdは「スリムな憲法」であるべき——短い指令とポインターであり、包括的なドキュメントではない。約120行を目標に、コア原則は4〜5つの箇条書きにまとめる。
+
+**出典**: [Builder.io - How to Write a Good CLAUDE.md File](https://www.builder.io/blog/claude-md-guide)
+
+### 7.3 パススコープルールの活用
+
+詳細な基準は `.claude/rules/` のパススコープルールに配置する。これらはClaudeが一致するファイルで作業する場合にのみロードされるため、注意を奪い合わない。設計原則は**パススコーピング**：`paths:` YAMLフロントマターを持つルールは、一致するファイルで作業する場合にのみロードされる。
+
+**出典**: [Claude Code Docs - Best Practices](https://code.claude.com/docs/en/best-practices)
+
+### 7.4 階層構造
+
+CLAUDE.mdファイルは階層的に構成できる：
+- `~/.claude/CLAUDE.md` — ユーザー全体のファイル
+- `./CLAUDE.md` または `./.claude/CLAUDE.md` — 共有プロジェクト層
+- `CLAUDE.local.md` — gitから除外すべき個人的なプロジェクトノート
+
+ネストされたディレクトリのCLAUDE.mdが、関連する場合に最も優先される。
+
+**出典**: [kirill-markin.com - Claude Code Rules](https://kirill-markin.com/articles/claude-code-rules-for-ai/)
+
+---
+
+## 8. Few-Shot例示によるルール遵守の強化
+
+### 8.1 パターンフォロワーとしてのLLM
+
+言語モデルは**ルールフォロワーよりもパターンフォロワー**である。「こうやって」は「この15の要件に従って」よりもはるかに効果的に伝わる。これがFew-Shot例示が機能する理由の核心であり、モデルに明示的なルールへの厳密な遵守を期待するのではなく、例示が認識し再現すべきパターンを示す。
+
+**出典**: [Comet - Few-Shot Prompting for Agentic Systems](https://www.comet.com/site/blog/few-shot-prompting/)
+
+### 8.2 構造化出力の強制
+
+下流のコードが特定のスキーマを期待する場合、正常・トリッキー・奇妙なケースにわたる有効な応答のいくつかの例は、フォーマットルールの箇条書きリストよりもはるかに効果的である。
+
+プロンプティングのみによる構造化出力の信頼性は最大85.1%に達する（OpenAI evalsによる）。
+
+**出典**: [Medium - Enforcing Structured Output in Language Models](https://medium.com/@tamar-dd/enforcing-structured-output-in-language-models-dedee56ee729)
+
+### 8.3 Anthropicの推奨
+
+Anthropicは、Few-Shot（例示）プロンプティングを引き続き強く推奨している。ただし、エージェントの期待される動作を効果的に描写する多様でカノニカルな例のセットをキュレーションすることを推奨している。LLMにとって、**例は「千の言葉に値する絵」**である。
+
+**出典**: [Anthropic - Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)
+
+---
+
+## 9. コンテキストエンジニアリング（2025年以降のパラダイム）
+
+### 9.1 プロンプトエンジニアリングからの進化
+
+Anthropicのエンジニアリングチームは2025年9月のブログ投稿で、効果的なAIエージェントの構築は「正しい言葉を見つけること」よりも「モデルの望ましい動作を生成する可能性が最も高いコンテキストの構成はどれか？」という問いに答えることだと明かした。
+
+コンテキストエンジニアリングは、LLM推論中の最適なトークンセット（情報）のキュレーションと維持のための戦略の集合であり、プロンプト以外にそこに到達する可能性のあるすべての情報を含む。
+
+### 9.2 核心原則
+
+**異なるコンテキストコンポーネント（システムプロンプト、ツール、例、メッセージ履歴など）全体にわたる全体的なガイダンスは、「思慮深く、コンテキストを情報豊富かつタイトに保つ」ことである。**
+
+良いコンテキストエンジニアリングとは、望ましい結果の可能性を最大化する**最小限の高シグナルトークンセット**を見つけることを意味する。
+
+### 9.3 ツール設計
+
+ツールはエージェントが環境と相互作用し、作業中に新しい追加コンテキストを取り込むことを可能にする。ツールはエージェントと情報/行動空間の間の契約を定義するため、効率を促進することが非常に重要——トークン効率の良い情報を返し、効率的なエージェント行動を促進する。
+
+ツールは自己完結的（独立）、重複しない、目的特化であるべき——「すべてのツールはその存在を正当化しなければならない」。
+
+**出典**: [Anthropic - Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)、[01.me - Claude's Context Engineering Secrets](https://01.me/en/2025/12/context-engineering-from-claude/)
+
+---
+
+## 10. プロンプトインジェクション防御とルール保護
+
+### 10.1 脅威の現状
+
+プロンプトインジェクションは、OWASP 2025 LLMアプリケーションTop 10で第1位の脆弱性にランクされ、セキュリティ監査中に評価された本番AIデプロイメントの73%以上に出現している。
+
+**出典**: [OWASP - LLM01:2025 Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)
+
+### 10.2 多層防御アーキテクチャ
+
+エンタープライズAIデプロイメントでは、入力検証、出力フィルタリング、権限最小化、リアルタイム行動監視を含む多層防御が必要。
+
+### 10.3 主要な防御手法
+
+**Task Shield**: テスト時防御メカニズムで、各指示とツール呼び出しがユーザー指定の目標に貢献しているかを体系的に検証する。攻撃成功率を2.07%に削減しながら、高いタスクユーティリティ（GPT-4oで69.79%）を維持。
+
+**StruQとSecAlign**: 最適化なし攻撃の成功率を約0%に削減し、SecAlignは強力な最適化ベースの攻撃の成功率を15%未満に抑える。
+
+**サンドボックス化**: ツールを使用して他のプログラムやコードを実行する際に、プロンプトインジェクションから生じる可能性のある有害な変更をモデルが行うことを防止する。
+
+### 10.4 根本的な限界
+
+モデルの動作の中心にある確率的影響を考慮すると、プロンプトインジェクションの完全な防止方法が存在するかは不明である。間接的プロンプトインジェクションはプロンプトやモデルチューニングでは修正できない。これは、信頼できる入力と信頼できない入力を1つのコンテキストウィンドウに混合することで生じるシステムレベルの脆弱性である。
+
+**出典**: [Google Security Blog - Mitigating prompt injection attacks](https://security.googleblog.com/2025/06/mitigating-prompt-injection-attacks.html)、[BAIR - Defending against Prompt Injection](https://bair.berkeley.edu/blog/2025/04/11/prompt-injection-defense/)、[Microsoft - How Microsoft defends against indirect prompt injection](https://www.microsoft.com/en-us/msrc/blog/2025/07/how-microsoft-defends-against-indirect-prompt-injection-attacks)
+
+---
+
+## 11. AIエージェントのガードレール設計
+
+### 11.1 多層アーキテクチャ
+
+典型的なアーキテクチャ：
+ユーザー入力 → プロンプトエンジニアリング層 → LLM/AIエージェント → ガードレール強制（ルールベースフィルタ、モデレーションAPI、ロギング）→ 出力レビュー（オプションのHuman-in-the-Loop）→ ユーザー出力
+
+**出典**: [DEV Community - Building Safe AI: Understanding Agent Guardrails](https://dev.to/satyam_chourasiya_99ea2e4/building-safe-ai-understanding-agent-guardrails-and-the-power-of-prompt-engineering-29d2)
+
+### 11.2 実装アプローチ
+
+ガードレールは2つのアプローチで実装可能：
+
+1. **ルールベースロジック**: 正規表現パターン、キーワードマッチング — 高速で予測可能、コスト効率が高いが微妙な違反を見逃す可能性あり
+2. **LLM/分類器ベース**: セマンティック理解でコンテンツを評価 — 微妙な問題を捕捉するが低速で高コスト
+
+**出典**: [Cloud Security Alliance - How to Build AI Prompt Guardrails](https://cloudsecurityalliance.org/blog/2025/12/10/how-to-build-ai-prompt-guardrails-an-in-depth-guide-for-securing-enterprise-genai)
+
+### 11.3 OpenAIのエージェント安全ガイダンス
+
+OpenAIは、エージェント安全のために以下を推奨している：
+- 開発者メッセージ（最高優先度のシステムルールとビジネスロジックを定義）
+- ユーザーメッセージ（開発者メッセージの後に優先される）
+- Markdownヘッダーとリストでセクションを明示し、階層をモデルに伝達
+- XML形式もよく機能し、セクションの正確なラッピング、タグへのメタデータ追加、ネスティングに便利
+
+**出典**: [OpenAI - Prompt engineering](https://platform.openai.com/docs/guides/prompt-engineering)、[OpenAI - Safety in building agents](https://platform.openai.com/docs/guides/agent-builder-safety)
+
+---
+
+## 12. 実践的な統合ガイドライン
+
+### 12.1 Claudeに特化した推奨事項
+
+1. **システムプロンプトは短い契約のように書く**: 明示的、制約的、検証しやすく。ロール、成功基準、制約を含む
+2. **シンプルで直接的な言語を使用**: エージェントにとって適切な抽象度でアイデアを提示
+3. **XML構造化タグを活用**: Claudeは訓練データにXMLタグが含まれており、`<example>`、`<document>`等のタグでプロンプトを構造化すると出力のガイドに有効
+4. **目標と制約を先頭に記述**: 「完了」がどういう状態かを明確にし、1〜3例を提供し、出力に構造を強制する
+5. **文の冒頭（ステム）を活用**: Claudeは文の冒頭（例：「The key finding is…」）に対して確実に応答するが、オープンエンドな断片よりも宣言的なフレーズを好む
+
+**出典**: [Claude API Docs - Prompting best practices](https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/claude-4-best-practices)、[claude.com/blog - Best practices for prompt engineering](https://claude.com/blog/best-practices-for-prompt-engineering)
+
+### 12.2 温度パラメータの影響
+
+モデルのハイパーパラメータである温度（創造性を制御）は、創造性と精度のバランスにおいて極めて重要であることが証明されている。約0.2の中程度の温度は、過度に決定論的にならずに推論された構造化出力を生成するための理想的な環境を作る。
+
+**出典**: [Medium - Best practices for LLM optimization for compliance](https://medium.com/@sgreenman/best-practices-for-llm-optimization-for-call-and-message-compliance-prompt-engineering-rag-and-45ccca32ff17)
+
+### 12.3 テストと反復の重要性
+
+最良のシステムプロンプトは、継続的なテストと反復の産物であることが多い。さまざまなシナリオでプロンプトを実行し、出力の一貫性を監視する。期待に一貫して応えるまで、表現や構造を調整する。
+
+プロンプトの反復プロセス：
+1. 意図を記述する最短バージョンを書く
+2. テストする
+3. 出力の実際の問題点を特定する
+4. その特定のギャップを修正するものだけを追加する
+5. 繰り返す
+
+**出典**: [Lakera - The Ultimate Guide to Prompt Engineering in 2026](https://www.lakera.ai/blog/prompt-engineering-guide)
+
+---
+
+## 13. まとめと実用的な推奨事項
+
+### 最も効果的な技法の優先順位
+
+1. **構造化されたシステムプロンプト**: 5ブロック構造（System/Context/Step Policy/Output Contracts/Verification）で設計する
+2. **Few-Shot例示**: ルールの箇条書きよりも、正しい振る舞いの例を示す方が効果的
+3. **CoT/Extended Thinking**: 複雑なタスクではステップバイステップの推論を強制する
+4. **自己検証ステップの挿入**: CoVeやVerification-First技法でアクション前に検証させる
+5. **指示の簡潔さ**: CLAUDE.mdは150行以下、各指示は明確かつ具体的に
+6. **パススコープルール**: 詳細な基準は関連ファイルでのみロードされるルールに分離
+7. **サンドイッチ技法**: 重要なルールをユーザー入力の前後に配置
+8. **チェックポイント付きワークフロー**: 明示的なレビューゲートと確認ステップを設計
+9. **指示の階層意識**: 開発者指示 > ユーザー指示 > サードパーティコンテンツの優先順位を明確に
+10. **継続的テストと反復**: プロンプトは1回で完成しない。テスト→修正→テストのサイクルを回す
+
+### 根本的な制約の認識
+
+- LLMの確率的性質により、100%のルール遵守は原理的に保証できない
+- 間接プロンプトインジェクションはシステムレベルの脆弱性であり、プロンプトだけでは解決できない
+- 強調ワード（CRITICAL、MUST等）は注意を引くが万能ではない
+- パターン示（Few-Shot）はルール列挙より効果的だが、85%程度の信頼性が上限
+
+---
+
+## Sources（全出典URL一覧）
+
+### プロンプトエンジニアリング一般
+- [Lakera - The Ultimate Guide to Prompt Engineering in 2026](https://www.lakera.ai/blog/prompt-engineering-guide)
+- [Palantir - Best practices for LLM prompt engineering](https://www.palantir.com/docs/foundry/aip/best-practices-prompt-engineering)
+- [Prompt Engineering Guide](https://www.promptingguide.ai/)
+- [K2View - Prompt engineering techniques: Top 6 for 2026](https://www.k2view.com/blog/prompt-engineering-techniques/)
+
+### Claude / Anthropic
+- [Claude API Docs - Prompting best practices](https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/claude-4-best-practices)
+- [Claude API Docs - Prefill Claude's response](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prefill-claudes-response)
+- [Anthropic - Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)
+- [Anthropic - Constitutional AI](https://www.anthropic.com/research/constitutional-ai-harmlessness-from-ai-feedback)
+- [claude.com/blog - Best practices for prompt engineering](https://claude.com/blog/best-practices-for-prompt-engineering)
+
+### CLAUDE.md
+- [Claude Code Docs - Best Practices](https://code.claude.com/docs/en/best-practices)
+- [HumanLayer - Writing a good CLAUDE.md](https://www.humanlayer.dev/blog/writing-a-good-claude-md)
+- [Builder.io - How to Write a Good CLAUDE.md File](https://www.builder.io/blog/claude-md-guide)
+- [UX Planet - CLAUDE.md Best Practices](https://uxplanet.org/claude-md-best-practices-1ef4f861ce7c)
+- [kirill-markin.com - Claude Code Rules](https://kirill-markin.com/articles/claude-code-rules-for-ai/)
+- [Trail of Bits - claude-code-config](https://github.com/trailofbits/claude-code-config)
+
+### OpenAI
+- [OpenAI - Prompt engineering guide](https://platform.openai.com/docs/guides/prompt-engineering)
+- [OpenAI Cookbook - GPT-4.1 Prompting Guide](https://cookbook.openai.com/examples/gpt4-1_prompting_guide)
+- [OpenAI - The Instruction Hierarchy](https://openai.com/index/the-instruction-hierarchy/)
+- [OpenAI - A practical guide to building agents](https://openai.com/business/guides-and-resources/a-practical-guide-to-building-ai-agents/)
+- [OpenAI - Safety in building agents](https://platform.openai.com/docs/guides/agent-builder-safety)
+
+### 自己検証・CoT
+- [Mirascope - Chain of Verification](https://mirascope.com/docs/v1/guides/prompt-engineering/chaining-based/chain-of-verification)
+- [learnprompting.org - Chain-of-Verification](https://learnprompting.org/docs/advanced/self_criticism/chain_of_verification)
+- [learnprompting.org - Self-Verification Prompting](https://learnprompting.org/docs/advanced/self_criticism/self_verification)
+- [arxiv - Asking LLMs to Verify First is Almost Free Lunch](https://arxiv.org/html/2511.21734v1)
+- [arxiv - SELFCHECK](https://arxiv.org/pdf/2308.00436)
+- [IBM - What is chain of thought (CoT) prompting?](https://www.ibm.com/think/topics/chain-of-thoughts)
+
+### セキュリティ・防御
+- [OWASP - LLM Prompt Injection Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html)
+- [Google Security Blog - Mitigating prompt injection attacks](https://security.googleblog.com/2025/06/mitigating-prompt-injection-attacks.html)
+- [Microsoft - How Microsoft defends against indirect prompt injection](https://www.microsoft.com/en-us/msrc/blog/2025/07/how-microsoft-defends-against-indirect-prompt-injection-attacks)
+- [BAIR - Defending against Prompt Injection with StruQ and SecAlign](https://bair.berkeley.edu/blog/2025/04/11/prompt-injection-defense/)
+- [learnprompting.org - The Sandwich Defense](https://learnprompting.org/docs/prompt_hacking/defensive_measures/sandwich_defense)
+
+### ワークフロー・ガードレール
+- [ByteByteGo - Top AI Agentic Workflow Patterns](https://blog.bytebytego.com/p/top-ai-agentic-workflow-patterns)
+- [Vellum - Agentic Workflows in 2026](https://www.vellum.ai/blog/agentic-workflows-emerging-architectures-and-design-patterns)
+- [Cloud Security Alliance - How to Build AI Prompt Guardrails](https://cloudsecurityalliance.org/blog/2025/12/10/how-to-build-ai-prompt-guardrails-an-in-depth-guide-for-securing-enterprise-genai)
+- [Skywork AI - Prompt Engineering for Manus 1.5](https://skywork.ai/blog/ai-agent/prompt-engineering-manus-1-5-structure-guardrails-evaluation/)
+- [Zapier - Human-in-the-loop in AI workflows](https://zapier.com/blog/human-in-the-loop/)
+- [Tetrate - System Prompts vs User Prompts](https://tetrate.io/learn/ai/system-prompts-vs-user-prompts)
+
+### 研究論文
+- [arxiv - Constitutional AI: Harmlessness from AI Feedback (2212.08073)](https://arxiv.org/abs/2212.08073)
+- [arxiv - The Instruction Hierarchy (2404.13208)](https://arxiv.org/abs/2404.13208)
+- [arxiv - The Order Effect (2502.04134)](https://arxiv.org/html/2502.04134v2)
+- [arxiv - Control Illusion: The Failure of Instruction Hierarchies (2502.15851)](https://www.arxiv.org/pdf/2502.15851)
+- [arxiv - Does Prompt Formatting Have Any Impact on LLM Performance? (2411.10541)](https://arxiv.org/html/2411.10541v1)
+
+  </script>
+
+  <script type="text/markdown" id="md-report3">
+# AIエージェントがルールを守らない問題の解決策：包括的調査レポート
+
+**調査日**: 2026-03-16
+**調査目的**: AIエージェントフレームワーク・ツールが「エージェントがルールに従わない」問題をどう解決しているかの包括的調査
+
+---
+
+## 目次
+1. [問題の概要](#問題の概要)
+2. [Claude Code のフック機構](#claude-code-のフック機構)
+3. [Claude Code CLAUDE.md のルール遵守問題とコミュニティ解決策](#claude-code-claudemd-のルール遵守問題とコミュニティ解決策)
+4. [Anthropic公式のエージェント信頼性ガイダンス](#anthropic公式のエージェント信頼性ガイダンス)
+5. [ガードレールライブラリ（Guardrails AI / NeMo Guardrails）](#ガードレールライブラリ)
+6. [OpenAI Agents SDK のガードレール](#openai-agents-sdk-のガードレール)
+7. [LangChain / LangGraph のルール強制メカニズム](#langchain--langgraph-のルール強制メカニズム)
+8. [CrewAI のタスクガードレール](#crewai-のタスクガードレール)
+9. [AutoGen / Microsoft Agent Framework](#autogen--microsoft-agent-framework)
+10. [マルチエージェントシステムにおけるルール強制](#マルチエージェントシステムにおけるルール強制)
+11. [学術研究：AgentSpec と Agent Behavioral Contracts](#学術研究)
+12. [エージェントのサンドボックスとツール使用制限](#エージェントのサンドボックスとツール使用制限)
+13. [Galileo Agent Control（2026年3月）](#galileo-agent-control)
+14. [技術的メカニズムの分類まとめ](#技術的メカニズムの分類まとめ)
+15. [ソース一覧](#ソース一覧)
+
+---
+
+## 問題の概要
+
+AIエージェントがルールを守らない問題は、2025-2026年においてエンタープライズ採用の最大の障壁の一つとなっている。LLMは確率的にテキストを生成するため、プロンプトに書かれたルールを「理解」しても「確実に守る」ことは保証されない。この問題に対し、業界は大きく分けて以下の3つのアプローチで対処している：
+
+1. **プロンプトレベルの最適化**（ルールの書き方を工夫する）
+2. **コードレベルの強制**（フック・バリデーション・ガードレールで実行時に強制する）
+3. **形式的仕様と実行時検証**（学術的アプローチ：契約ベースの検証）
+
+---
+
+## Claude Code のフック機構
+
+### フックとは何か
+
+Claude Code のフック（Hooks）は、2025年7月に導入された機能で、Claude Codeのライフサイクルの特定のポイントでユーザー定義のシェルコマンドを実行する仕組み。**LLMに「ルールを守ってね」とお願いするのではなく、コードによって強制的にルールを適用する**点が根本的に異なる。
+
+### フックイベントの種類
+
+| イベント | タイミング | 用途 |
+|---------|----------|------|
+| `PreToolUse` | ツール実行前 | **アクションのブロック**が可能（唯一） |
+| `PostToolUse` | ツール実行成功後 | クリーンアップ、フォーマット、テスト実行 |
+| `Notification` | Claude がアラートを送信時 | 通知 |
+| `Stop` | エージェントが応答を完了した時 | 最終チェック |
+| `UserPromptSubmit` | ユーザーがプロンプトを送信した時 | 入力の前処理 |
+| `SessionStart` | セッション開始時 | 環境セットアップ |
+
+### 3種類のハンドラータイプ
+
+1. **Command hooks**（`type: "command"`）: シェルコマンドを実行。stdinでJSONを受け取り、終了コードで結果を返す
+2. **Prompt hooks**（`type: "prompt"`）: Claude モデルにシングルターンの評価を依頼。`$ARGUMENTS`プレースホルダーを使用
+3. **Agent hooks**（`type: "agent"`）: Read、Grep、Globなどのツールにアクセスできるサブエージェントを生成し、深い検証を実行
+
+### ブロックの仕組み
+
+**終了コードによる制御**：
+- 終了コード `0`: 成功（アクション続行）
+- 終了コード `2`: ブロッキングエラー。stderrのテキストがClaudeにエラーメッセージとして返される。**PreToolUseの場合、ツール呼び出しがブロックされる**
+
+### 実用例：ファイル保護
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "command": "./scripts/check-protected-files.sh"
+      }
+    ]
+  }
+}
+```
+
+この例では、Edit や Write ツールが呼ばれる前にスクリプトが実行され、保護されたファイルへの変更をブロックできる。
+
+### フックの核心的な価値
+
+> **フックはコードによって強制される。Claudeが「従うかどうか」を選ぶ余地がない。**
+
+これはCLAUDE.mdのルール（プロンプト内の指示であり、LLMが「提案」として扱う可能性がある）との決定的な違い。
+
+**出典**:
+- https://code.claude.com/docs/en/hooks-guide
+- https://code.claude.com/docs/en/hooks
+- https://www.eesel.ai/blog/hooks-in-claude-code
+- https://www.pixelmojo.io/blogs/claude-code-hooks-production-quality-ci-cd-patterns
+- https://www.datacamp.com/tutorial/claude-code-hooks
+
+---
+
+## Claude Code CLAUDE.md のルール遵守問題とコミュニティ解決策
+
+### 問題の実態
+
+Claude Code の CLAUDE.md ルールが無視される問題は、2025-2026年を通じて多数のGitHub Issueとコミュニティ投稿で報告されている：
+
+- **Issue #32775**: 「Claude Code が memory/CLAUDE.md のルールを体系的に無視する」
+- **Issue #32554**: 「モデルがCLAUDE.mdのルールを無視し、未検証の主張をし、偽の成功を報告する」
+- **Issue #15443**: 「Claude が明示的なCLAUDE.md指示を理解していると主張しながら無視する」
+- **Issue #18660**: 「CLAUDE.md指示は読まれるが確実には従われない — 強制メカニズムが必要」
+- **Issue #2544**: 「CLAUDE.md の必須ルールが複数のリポジトリで一貫して無視される」
+
+### 根本原因の分析
+
+1. **コンテキストウィンドウの競合**: CLAUDE.mdのルールはコンテキストウィンドウ内に存在し、実際のコードとアテンション（注意）を奪い合う
+2. **コンテキスト圧縮**: セッションが長くなるほど、ルールが「要約」されて重要な詳細が失われる
+3. **認知負荷**: フロンティアモデルは約150-200の離散的な指示を確実に守れる。Claude Codeのシステムプロンプトで既に約50スロットを使用
+4. **ルールの肥大化**: ルールが多すぎると重要なルールが「ノイズ」に埋もれる
+
+### コミュニティが発見した5つの解決パターン
+
+#### パターン1: 否定形を肯定形に変換する
+
+```markdown
+# 悪い例（否定形）
+- console.logを使わないこと
+- テストなしでコミットしないこと
+
+# 良い例（肯定形）
+- ログにはlogger.info()を使用する
+- コミット前にテストスイートを実行する
+```
+
+テストでは、10個の否定形ルールを肯定形に変換するだけで**ルール違反が約半分に減少**した。
+
+#### パターン2: 初頭効果/新近効果（Primacy/Recency Bias）を活用する
+
+CLAUDE.mdの構造を以下のように設計する：
+- **最初の5行**: Claudeが最も頻繁に違反するルールを配置
+- **中間**: 重要度の低いルールを配置
+- **最後の5行**: 2番目に重要なルールを配置
+
+LLMは文書の最初と最後に配置された指示をより確実に記憶する。
+
+#### パターン3: 再帰的・自己参照ルール
+
+ルール自体が「自分自身を表示する」よう要求することで、忘却不可能なループを作成する。ルールを表示する指示自体が表示されるため、忘れることができない。
+
+#### パターン4: ルールディレクトリ（.claude/rules/）を活用する
+
+モノリシックなCLAUDE.mdの問題を、ターゲットを絞ったファイルに分散することで解決：
+
+```
+your-project/
+├── .claude/
+│   ├── CLAUDE.md            # メインのプロジェクト指示
+│   └── rules/
+│       ├── code-style.md    # コードスタイルガイドライン
+│       ├── testing.md       # テスト規約
+│       └── security.md      # セキュリティ要件
+```
+
+**パススコープルール**: frontmatterで`paths`を指定すると、Claudeが一致するファイルを操作している時だけルールがロードされる。これにより、APIルールはAPI関連ファイルを操作している時だけ高優先度で適用される。
+
+#### パターン5: ルールを簡潔に保つ
+
+> **Claudeがルールを無視した時の本能は「もっとルールを追加すること」。しかし問題は「Claudeがルールを理解していない」ことではなく、「ルールが他のルールの海に埋もれた」こと。**
+
+各行について「これを削除するとClaudeがミスをするか？」と自問し、NOならカットする。
+
+**出典**:
+- https://dev.to/docat0209/5-patterns-that-make-claude-code-actually-follow-your-rules-44dh
+- https://dev.to/minatoplanb/i-wrote-200-lines-of-rules-for-claude-code-it-ignored-them-all-4639
+- https://dev.to/siddhantkcode/an-easy-way-to-stop-claude-code-from-forgetting-the-rules-h36
+- https://github.com/anthropics/claude-code/issues/32775
+- https://github.com/anthropics/claude-code/issues/32554
+- https://github.com/anthropics/claude-code/issues/15443
+- https://github.com/anthropics/claude-code/issues/18660
+- https://github.com/anthropics/claude-code/issues/2544
+- https://claudefa.st/blog/guide/mechanics/rules-directory
+- https://claudefa.st/blog/guide/mechanics/claude-md-mastery
+
+---
+
+## Anthropic公式のエージェント信頼性ガイダンス
+
+### 長時間実行エージェントのための「ハーネス」
+
+Anthropicは2025年11月に「Effective harnesses for long-running agents」を公開し、長時間実行エージェントの信頼性パターンを提案した。
+
+#### 核心的な課題
+
+> 「AIエージェントがより高度な能力を持つにつれ、開発者は数時間から数日にわたる複雑なタスクを依頼するようになっている。しかし、複数のコンテキストウィンドウにまたがって一貫した進捗を維持することは未解決の問題である。」
+
+#### 2エージェントハーネスの解決策
+
+1. **初期化エージェント（Initializer Agent）**: 最初のセッションでプロジェクト環境をセットアップ。gitリポジトリ、初期化スクリプト、構造化された機能リスト、進捗ログファイルを作成
+2. **コーディングエージェント（Coding Agent）**: インクリメンタルに作業。セッションごとに1つの機能を実装し、E2Eテストを実行し、クリーンなコードをコミットし、進捗を更新
+
+#### 主要な信頼性パターン
+
+- **進捗ファイル（claude-progress.txt）**: 新しいコンテキストウィンドウで作業を開始する際に、作業状態を素早く理解するための構造化ファイル
+- **構造化された機能リスト**: 実装すべき機能を明確にリスト化
+- **セッション起動プロトコル**: 各セッション開始時に進捗とgit履歴を確認
+- **インクリメンタルなコミット**: 小さな単位でコミットし、進捗を可視化
+
+> **核心的な洞察: 「エージェントが新しいコンテキストウィンドウで作業状態を素早く理解できる方法を見つけること」**
+
+### Agent Skills
+
+AnthropicはAgent Skills（エージェントスキル）という概念も導入している。整理されたフォルダ内の指示、スクリプト、リソースをエージェントが動的に発見・ロードする仕組み。
+
+- 従来のコードで処理した方が良い操作は、実行可能なスクリプトがよりトークン効率が良く決定論的な信頼性を提供する
+- スキルの`description`フィールドがスキル発見を可能にし、第三者的視点で「何をするか」「いつ使うか」を記述する
+
+### 構造化出力（Structured Outputs）
+
+> 「構造化出力がなければ、Claudeは不正なJSON応答や無効なツール入力を生成し、アプリケーションを壊す可能性がある。」
+
+技術的な手段：
+- Pydantic（Python）やZod（TypeScript）でスキーマを定義
+- JSON Schemaに変換してClaudeにツールとして渡す
+- モデルがスキーマに一致する出力を生成する
+
+**出典**:
+- https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
+- https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview
+- https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
+- https://platform.claude.com/docs/en/build-with-claude/structured-outputs
+- https://code.claude.com/docs/en/best-practices
+
+---
+
+## ガードレールライブラリ
+
+### Guardrails AI
+
+**概要**: LLMの出力を検証・構造化するPythonフレームワーク。2025年2月にGuardrails Indexをローンチ（6カテゴリ24ガードレールの性能・レイテンシーベンチマーク）。
+
+**コアコンポーネント**:
+- **Guardrails Hub**: 特定のリスクタイプを測定する事前構築済みバリデーター（validators）のコレクション
+- **Input Guards / Output Guards**: 複数のバリデーターを組み合わせてLLMの入出力をインターセプトする
+
+**バリデーション種類**:
+| カテゴリ | 内容 |
+|---------|------|
+| スキーマ＆一貫性 | 有効なJSONをPydanticモデルに適合させる |
+| 安全性＆モデレーション | 冒涜的・有害・ヘイトスピーチコンテンツのブロック |
+| プライバシー | PII（個人情報）の検出・マスキング |
+| セキュリティ | プロンプトインジェクション（脱獄）攻撃の防止 |
+
+**構造化データ抽出のフロー**:
+1. Pydantic BaseModelで期待する出力構造を定義
+2. 関数呼び出しをサポートしないLLM向けには、期待する出力のスキーマをプロンプトに追加
+3. Guardオブジェクトを使ってLLMを呼び出し、出力がスキーマに適合するよう強制
+4. バリデーション失敗時は自動リトライまたはエラー返却
+
+### NVIDIA NeMo Guardrails
+
+**概要**: LLMベースの会話型システムにプログラマブルなガードレールを追加するオープンソースツールキット。
+
+**5種類のガードレール**:
+1. **Input rails**: ユーザー入力に適用
+2. **Dialog rails**: LLMのプロンプティング方法に影響
+3. **Retrieval rails**: RAGシナリオで取得されたチャンクに適用
+4. **Output rails**: LLM出力に適用
+5. **Execution rails**: カスタムアクションの入出力に適用
+
+**主要機能**:
+- トピック制御、PII検出、RAGグラウンディング、脱獄防止、多言語・マルチモーダルコンテンツ安全性
+- LangChain、LangGraph、LlamaIndexとのフレームワーク統合
+- マルチエージェントデプロイメントのサポート
+- GPU加速による低レイテンシーパフォーマンス
+
+**最新動向（v0.20.0）**: 推論可能なコンテンツ安全性モデルのサポート。安全性判断に対する設定可能な説明可能性。
+
+**Cisco統合**: Cisco AI Defense ランタイムガードレールとNVIDIA NeMo Guardrailsのネイティブ統合が発表され、エンタープライズAIデプロイメントのサイバーセキュリティを最大化。
+
+**出典**:
+- https://github.com/guardrails-ai/guardrails
+- https://guardrailsai.com/blog/guardrails-litellm-validate-llm-output
+- https://www.guardrailsai.com/docs/getting_started/quickstart
+- https://developer.nvidia.com/nemo-guardrails
+- https://github.com/NVIDIA-NeMo/Guardrails
+- https://guardrailsai.com/blog/nemoguardrails-integration
+- https://blogs.cisco.com/ai/cisco-ai-defense-integrates-with-nvidia-nemo-guardrails
+
+---
+
+## OpenAI Agents SDK のガードレール
+
+### 概要
+
+2025年3月にリリースされたOpenAI Agents SDKは、軽量なPythonファーストのオープンソースフレームワークで、ガードレールを**ファーストクラスの概念**として扱う。
+
+### ガードレールの種類
+
+| 種類 | タイミング | 説明 |
+|------|----------|------|
+| Input guardrails | 実行前 | エージェントの入力を検証 |
+| Output guardrails | 実行後 | エージェントの出力を検証 |
+| Tool guardrails | ツール呼び出し時 | カスタム関数ツール呼び出しごとに実行 |
+
+### 楽観的実行（Optimistic Execution）
+
+> **「デフォルトでは楽観的実行に依存する。プライマリエージェントが積極的に出力を生成する一方で、ガードレールが並行して実行され、制約違反があれば例外をトリガーする。」**
+
+これは「先に実行して、問題があれば止める」というアプローチで、レイテンシーを最小化しつつ安全性を確保する。
+
+### ツール制限とバリデーション
+
+- 関数ツールは任意のPython関数をPydanticベースのバリデーション付きで自動スキーマ生成
+- ガードレールは脱獄防止、関連性バリデーション、キーワードフィルタリング、ブロックリスト強制、安全性分類などのポリシーを強制する関数またはエージェントとして実装可能
+- PII（個人情報）のリダクションやプロンプトインジェクション検出にも対応
+
+**出典**:
+- https://openai.github.io/openai-agents-python/guardrails/
+- https://platform.openai.com/docs/guides/agent-builder-safety
+- https://openai.com/business/guides-and-resources/a-practical-guide-to-building-ai-agents/
+
+---
+
+## LangChain / LangGraph のルール強制メカニズム
+
+### LangChainのアクセス制御
+
+4層のセキュリティ境界アプローチ：
+1. **認証（Authentication）**: エージェントの身元確認
+2. **認可（Authorization）**: エージェントの権限管理
+3. **監査ログ（Audit Logging）**: エージェントの行動記録
+4. **柔軟なルール設定**: 「エージェントAは権限Aのコンセントを要求することを絶対に許可されない」「エージェントBは権限Cが必要になるたびにコンセントを要求しなければならない」
+
+### LangGraphのHuman-in-the-Loop（HITL）
+
+LangGraphは`interrupt()`関数を提供し、エージェントのアクションを人間の承認に委ねるワークフローを構築できる。
+
+**基本フロー**:
+1. モデルがツールを呼び出す
+2. ミドルウェアがインターセプト
+3. 人間がレビュー
+4. 人間が判断（承認/編集/拒否）
+5. 承認・編集された場合、ツールが実行
+6. 結果がモデルに返される
+
+**ツール承認設定**:
+- `True`: デフォルト設定でインタラプト（承認要求）
+- `False`: 自動承認
+- `InterruptOnConfig`オブジェクト: 詳細な設定
+
+**チェックポインター**: グラフの状態をインタラプト間で永続化。本番環境では`AsyncPostgresSaver`などの永続チェックポインターを推奨。
+
+### AgentSpec（ICSE 2026で発表）
+
+LangChainエコシステムとも関連する学術研究として、AgentSpecが存在する（後述）。
+
+**出典**:
+- https://docs.langchain.com/oss/python/langchain/human-in-the-loop
+- https://docs.langchain.com/oss/python/langchain/guardrails
+- https://www.permit.io/blog/implementing-access-control-in-langchain-guide
+- https://blog.langchain.com/agent-authorization-explainer/
+
+---
+
+## CrewAI のタスクガードレール
+
+### 概要
+
+CrewAIのタスクガードレールは、AIエージェントがタスク関連の出力を完了した直後に実行される。ルールに適合すればワークフローは次のアクションに進み、不適合ならハルシネーションや安全でないコンプライアンス出力を防止する。
+
+### ガードレールの3種類
+
+#### 1. 関数ベースのガードレール
+Pythonで出力をチェックする関数を記述：
+
+```python
+def validate_output(output):
+    if "機密情報" in output:
+        return (False, "機密情報が含まれています")
+    return (True, output)
+```
+
+#### 2. LLMベースのガードレール
+guardrailパラメータに文字列を提供すると、CrewAIが自動的にLLMGuardrailを作成し、エージェントのLLMを使用して説明に基づいて出力を検証する。
+
+#### 3. 組み込みハルシネーション検出
+CrewAIには、事実ベースのコンテンツを探索して安全性を高める「ハルシネーションガードレール」が組み込まれている。
+
+### 規制産業での必要性
+
+> 「金融サービス、ヘルスケア、法律、または規制産業にいる場合、ガードレールはオプションではなく、コンプライアンス要件である。」
+
+**出典**:
+- https://www.analyticsvidhya.com/blog/2025/11/introduction-to-task-guardrails-in-crewai/
+- https://towardsdatascience.com/how-to-implement-guardrails-for-your-ai-agents-with-crewai/
+- https://docs.crewai.com/en/concepts/tasks
+- https://cervio.medium.com/stop-your-ai-agents-from-going-rogue-a-practical-guide-to-crewai-guardrails-a325fb5e9eca
+
+---
+
+## AutoGen / Microsoft Agent Framework
+
+### AutoGenの進化
+
+AutoGenはMicrosoftのオープンソースフレームワークで、AIエージェントの構築とマルチエージェント協調を促進する。v0.4で完全なリデザインが行われ、コード品質、堅牢性、汎用性、スケーラビリティが改善された。
+
+### Microsoft Agent Framework（2025年10月）
+
+AutoGenとSemantic Kernelの統合として「Microsoft Agent Framework」が発表された。
+
+**主要な安全性・コンプライアンス機能**:
+
+| 機能 | 説明 |
+|------|------|
+| Azure AI Content Safety統合 | コンテンツの安全性チェック |
+| Entra ID認証 | エンタープライズ認証 |
+| 構造化ログ | 監査可能なログ記録 |
+| Human Approval | ツールに「人間の承認が必要」マークを付与可能 |
+| SOC 2 / ISO 27001 / HIPAA | コンプライアンス認証 |
+
+**ツールの人間承認フロー**:
+ツールに人間の承認が必要とマークすると、Agent Frameworkが自動的に保留中の承認要求を発行。UIやキューにルーティングし、承認または拒否後に実行を続行。
+
+**出典**:
+- https://www.microsoft.com/en-us/research/project/autogen/
+- https://learn.microsoft.com/en-us/agent-framework/overview/
+- https://devblogs.microsoft.com/foundry/introducing-microsoft-agent-framework-the-open-source-engine-for-agentic-ai-apps/
+
+---
+
+## マルチエージェントシステムにおけるルール強制
+
+### 2026年の状況
+
+> 「2025年がAIエージェントの年だったとすれば、2026年はマルチエージェントシステムの年」
+
+2026年までに、エンタープライズアプリケーションの40%がタスク特化型AIエージェントを採用すると予測されている（2025年は5%未満）。
+
+### 主要な課題
+
+- 機密データがAPI・ドメインを横断して流通する
+- 規制がすべてのステップでトレーサビリティと監査可能性を要求
+- **コンプライアンスを一度組み込むだけでは不十分。すべてのエージェントインタラクションで自動的に強制する必要がある**
+
+### 技術的アプローチ
+
+#### 1. ポリシーAIレイヤー
+コンプライアンスを適応的に強制するポリシーAIレイヤーが不可欠なインフラストラクチャになりつつある。
+
+#### 2. スマートコントラクト型アプローチ
+ゲームのルールとインセンティブを形式的にエンコードし、エージェントアクションの自動検証、報酬・ペナルティの計算を実行。不正な入札、未承認の戦略変更、予期しない協調失敗を体系的にチェックし、プリセットされた制裁やトークン再分配で対応。
+
+#### 3. Per-Agent Guardrails（ARMO）
+各個別のAIエージェントの観測された行動プロファイル（呼び出すAPI、ネットワーク先、生成するプロセス、アクセスするデータ）に基づいてエンフォースメント境界を調整。
+
+> 「カスタマーサポートチャットボットが3つのAPIを呼び出すのと、コード生成エージェントが実行ごとに新しいプロセスをスポーンするのは全く別物。同一のガードレールを適用すると、低リスクエージェントを過度に制限する（本番環境を壊す）か、高リスクエージェントを過少に制限する（セキュリティギャップを残す）ことになる。」
+
+ARMOの「Application Profile DNA」: 各コンテナの実際のランタイム行動を4つの強制次元で表現し、各プロファイルがそのエージェント固有の強制ポリシーとなる。7-14日の観測で有用なプロファイルが得られる。高リスクエージェントはアクティブブロッキング、低リスクエージェントはアラートのみモード。
+
+**出典**:
+- https://www.armosec.io/blog/per-agent-guardrails/
+- https://authoritypartners.com/insights/ai-agent-guardrails-production-guide-for-2026/
+- https://www.codebridge.tech/articles/mastering-multi-agent-orchestration-coordination-is-the-new-scale-frontier
+- https://k21academy.com/agentic-ai/guide-to-multi-agent-systems-in-2026/
+
+---
+
+## 学術研究
+
+### AgentSpec（ICSE 2026）
+
+**論文**: 「AgentSpec: Customizable Runtime Enforcement for Safe and Reliable LLM Agents」
+**発表**: ICSE '26（2026年4月12-18日、ブラジル・リオデジャネイロ）
+
+#### 概要
+
+LLMエージェントのランタイム制約を指定・強制するための軽量なドメイン固有言語（DSL）。ユーザーがトリガー、述語、強制メカニズムを組み込んだ構造化ルールを定義し、エージェントが事前定義された安全境界内で動作することを保証する。
+
+#### 3つの主要コンポーネント
+
+1. **Triggers（トリガー）**: ルールを活性化するイベント
+2. **Predicates（述語）**: ルールが効力を発揮するために満たす必要がある条件
+3. **Enforcements（強制）**: ルールがトリガーされた時に取られるアクション
+   - アクション終了（action termination）
+   - ユーザー検査（user inspection）
+   - 修正的呼び出し（corrective invocation）
+   - 自己反省（self-reflection）
+
+#### 評価結果
+
+| メトリクス | 結果 |
+|-----------|------|
+| コードエージェントの安全でない実行防止 | 90%超 |
+| 具現化エージェントの危険なアクション排除 | 100% |
+| 自動運転車のコンプライアンス | 100% |
+| オーバーヘッド | ミリ秒単位 |
+| LLMによる自動ルール生成精度（OpenAI o1） | 精度95.56%、再現率70.96% |
+
+### Agent Behavioral Contracts（ABC）（2026年2月）
+
+**論文**: 「Agent Behavioral Contracts: Formal Specification and Runtime Enforcement for Reliable Autonomous AI Agents」
+
+#### 概要
+
+Design-by-Contract（契約による設計）の原則を自律型AIエージェントに持ち込んだ形式的フレームワーク。
+
+#### ABC契約の4つのコンポーネント
+
+1. **Preconditions（事前条件）**: アクション実行前に満たすべき条件
+2. **Invariants（不変条件）**: 常に保持されるべき条件
+3. **Governance policies（ガバナンスポリシー）**: エージェントの行動を制約するルール
+4. **Recovery mechanisms（回復メカニズム）**: 違反時の回復手段
+
+#### (p, δ, k)-satisfaction
+
+LLMの非決定論性と回復を考慮した確率的な契約遵守の概念。マルチエージェントチェーンにおける安全な契約合成の十分条件を確立し、確率的劣化境界を導出。
+
+#### 評価結果（AgentAssert実装）
+
+- **AgentContract-Bench**: 7モデル・6ベンダーにわたる200シナリオのベンチマーク
+- 1,980セッションでの結果:
+  - 契約なしのベースラインが完全に見逃すソフト違反を**セッションあたり5.2-6.8件検出**
+  - **ハード制約コンプライアンス: 88-100%**
+  - 拡張セッションでの行動ドリフトを **D* < 0.27** に制限
+  - フロンティアモデルで**100%の回復率**
+  - オーバーヘッド: **アクションあたり10ms未満**
+
+**出典**:
+- https://arxiv.org/abs/2503.18666
+- https://cposkitt.github.io/files/publications/agentspec_llm_enforcement_icse26.pdf
+- https://arxiv.org/abs/2602.22302
+- https://arxiv.org/html/2602.22302
+
+---
+
+## エージェントのサンドボックスとツール使用制限
+
+### 最小権限の原則
+
+> 「新しいツールを追加する際は、可能な限り最も制限的な権限を与える。」
+
+### Claude Code のサンドボックス
+
+Claude Codeはネイティブサンドボックスを備え、エージェント実行のためのよりセキュアな環境を提供。事前に定義された境界内でエージェントが自由に作業でき、リスクを低減しつつ権限プロンプトの必要性を削減する。
+
+### サンドボックスの技術的アプローチ（2025-2026）
+
+| アプローチ | 説明 | 特徴 |
+|-----------|------|------|
+| MicroVM | 軽量仮想マシン | 100ms未満のコールドスタート。本番エージェントデプロイの標準 |
+| gVisor | ユーザー空間カーネル | Googleが開発。システムコールをインターセプト |
+| コンテナ隔離 | Docker/OCI | 最も一般的だがエスケープリスクあり |
+
+### PermissionManager パターン
+
+各ツールを`PermissionManager`でラップし、すべての呼び出しをインターセプトして明示的な承認を要求：
+
+- エージェントがツールの使用を要求するたびにユーザーにプロンプト
+- Just-in-Time（JIT）アクセス
+- コンテキストアウェアな制限
+
+### 権限ドリフトの脅威
+
+> 「プロンプトインジェクションを通じた権限ドリフトが即時の脅威。攻撃者がPDFやツールスキーマに指示を埋め込み、エージェントのデータ解釈を微妙にシフトさせ、ユーザーの好みに従っていると認識させながら実際には操作されている可能性がある。」
+
+**出典**:
+- https://code.claude.com/docs/en/sandboxing
+- https://mbrenndoerfer.com/writing/action-restrictions-and-permissions-ai-agents
+- https://northflank.com/blog/how-to-sandbox-ai-agents
+- https://developer.nvidia.com/blog/practical-security-guidance-for-sandboxing-agentic-workflows-and-managing-execution-risk/
+- https://www.ibm.com/think/tutorials/ai-agent-security
+
+---
+
+## Galileo Agent Control
+
+### 概要（2026年3月11日発表）
+
+Galileo Agent Controlは、エンタープライズがすべてのAIエージェントに対して望ましい行動を定義・強制するためのオープンソースコントロールプレーン。Apache License 2.0でリリース。
+
+### 主要機能
+
+1. **集中管理型ポリシー**: ポリシーを一度書き、どこにでもデプロイ
+2. **ランタイムミティゲーション**: エンジニアが本番環境でエージェントをオフラインにすることなく、リアルタイムでポリシーを更新
+3. **不要な行動のブロック**: 集中管理されたポリシーで本番環境のAIエージェントの行動をステアリング
+
+### パートナーシップ
+
+初期パートナー: Strands Agents、**CrewAI**、Glean、Cisco AI Defense。AWSも参画。
+
+### 設計哲学
+
+> 「ランタイムガバナンスはインフラストラクチャであるべきで、製品の堀ではない。」
+
+**出典**:
+- https://galileo.ai/blog/announcing-agent-control
+- https://www.opensourceforu.com/2026/03/galileo-launches-open-source-control-layer-for-enterprise-ai-agents/
+- https://thenewstack.io/galileo-agent-control-open-source/
+
+---
+
+## 技術的メカニズムの分類まとめ
+
+### レイヤー別分類
+
+```
+┌─────────────────────────────────────────────────────────┐
+│ レイヤー1: プロンプトレベル（最も弱い）                      │
+│ ・CLAUDE.md / システムプロンプトのルール                      │
+│ ・肯定形指示、初頭/新近効果の活用                            │
+│ ・ルールの簡潔化・モジュール化                                │
+│ ・再帰的自己参照ルール                                       │
+├─────────────────────────────────────────────────────────┤
+│ レイヤー2: 構造化出力（中程度）                              │
+│ ・JSON Schema / Pydantic / Zod によるスキーマ強制            │
+│ ・ツールベースの構造化出力                                    │
+│ ・Guardrails AI のバリデーター                                │
+├─────────────────────────────────────────────────────────┤
+│ レイヤー3: ランタイムガードレール（強い）                     │
+│ ・PreToolUse / PostToolUse フック                             │
+│ ・NeMo Guardrails の Input/Output/Dialog/Execution rails     │
+│ ・OpenAI Agents SDK の Input/Output/Tool guardrails          │
+│ ・CrewAI のタスクガードレール                                 │
+│ ・LangGraph の interrupt() / HITL                            │
+│ ・Microsoft Agent Framework の Human Approval                │
+├─────────────────────────────────────────────────────────┤
+│ レイヤー4: 形式的検証（最も強い）                            │
+│ ・AgentSpec（DSLベースのランタイム強制）                      │
+│ ・Agent Behavioral Contracts（契約による設計）                │
+│ ・Per-Agent Behavioral Profiling（ARMO）                     │
+│ ・Galileo Agent Control（集中管理型ポリシー）                 │
+├─────────────────────────────────────────────────────────┤
+│ レイヤー5: インフラレベル（最も決定論的）                     │
+│ ・サンドボックス（MicroVM / gVisor / コンテナ）              │
+│ ・PermissionManager パターン                                  │
+│ ・RBAC / アクセス制御                                         │
+│ ・ネットワーク隔離                                            │
+└─────────────────────────────────────────────────────────┘
+```
+
+### アクションタイミング別分類
+
+| タイミング | メカニズム | フレームワーク例 |
+|-----------|-----------|----------------|
+| **Pre-action（実行前）** | PreToolUse hook、Input guardrails、Preconditions | Claude Code Hooks、OpenAI SDK、ABC |
+| **During-action（実行中）** | サンドボックス、権限制限、ネットワーク隔離 | MicroVM、gVisor、Claude Code Sandboxing |
+| **Post-action（実行後）** | PostToolUse hook、Output guardrails、検証エージェント | Claude Code Hooks、OpenAI SDK、CrewAI |
+| **Cross-session（セッション間）** | 進捗ファイル、構造化ログ、監査証跡 | Anthropic Harness、Agent Control |
+
+### 実効性の比較
+
+| アプローチ | 確実性 | 柔軟性 | 導入コスト |
+|-----------|--------|--------|-----------|
+| プロンプトルール | 低（50-70%遵守） | 高 | 低 |
+| 構造化出力 | 中〜高 | 中 | 低〜中 |
+| ランタイムフック | 高（決定論的） | 中 | 中 |
+| 形式的検証 | 最高（90-100%） | 低〜中 | 高 |
+| インフラ隔離 | 最高（決定論的） | 低 | 高 |
+
+---
+
+## ソース一覧
+
+### Claude Code 公式ドキュメント
+- [Automate workflows with hooks](https://code.claude.com/docs/en/hooks-guide)
+- [Hooks reference](https://code.claude.com/docs/en/hooks)
+- [Best Practices for Claude Code](https://code.claude.com/docs/en/best-practices)
+- [Sandboxing](https://code.claude.com/docs/en/sandboxing)
+- [How Claude remembers your project](https://code.claude.com/docs/en/memory)
+
+### Anthropic 公式
+- [Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)
+- [Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)
+- [Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)
+- [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
+
+### コミュニティ記事
+- [5 Patterns That Make Claude Code Actually Follow Your Rules (2026)](https://dev.to/docat0209/5-patterns-that-make-claude-code-actually-follow-your-rules-44dh)
+- [I Wrote 200 Lines of Rules for Claude Code. It Ignored Them All.](https://dev.to/minatoplanb/i-wrote-200-lines-of-rules-for-claude-code-it-ignored-them-all-4639)
+- [An easy way to stop Claude code from forgetting the rules](https://dev.to/siddhantkcode/an-easy-way-to-stop-claude-code-from-forgetting-the-rules-h36)
+- [Hooks, Rules, and Skills: Feedback Loops in Claude Code](https://jessezam.medium.com/hooks-rules-and-skills-feedback-loops-in-claude-code-d47e5f58364d)
+- [Claude Code Rules Directory: Modular Instructions That Scale](https://claudefa.st/blog/guide/mechanics/rules-directory)
+- [Claude Code hooks: A practical guide with examples (2026)](https://www.eesel.ai/blog/hooks-in-claude-code)
+
+### GitHub Issues
+- [#32775: Claude Code systematically ignores rules from memory/CLAUDE.md](https://github.com/anthropics/claude-code/issues/32775)
+- [#32554: Model ignores CLAUDE.md rules, makes unverified claims](https://github.com/anthropics/claude-code/issues/32554)
+- [#15443: Claude ignores explicit CLAUDE.md instructions](https://github.com/anthropics/claude-code/issues/15443)
+- [#18660: CLAUDE.md instructions are read but not reliably followed](https://github.com/anthropics/claude-code/issues/18660)
+- [#2544: CLAUDE.md Mandatory Rules Consistently Ignored](https://github.com/anthropics/claude-code/issues/2544)
+
+### ガードレールライブラリ
+- [Guardrails AI - GitHub](https://github.com/guardrails-ai/guardrails)
+- [Guardrails AI - Quickstart](https://www.guardrailsai.com/docs/getting_started/quickstart)
+- [NVIDIA NeMo Guardrails](https://developer.nvidia.com/nemo-guardrails)
+- [NeMo Guardrails - GitHub](https://github.com/NVIDIA-NeMo/Guardrails)
+- [Guardrails AI and NeMo Integration](https://guardrailsai.com/blog/nemoguardrails-integration)
+
+### フレームワーク
+- [OpenAI Agents SDK - Guardrails](https://openai.github.io/openai-agents-python/guardrails/)
+- [OpenAI - Safety in building agents](https://platform.openai.com/docs/guides/agent-builder-safety)
+- [LangChain - Human-in-the-loop](https://docs.langchain.com/oss/python/langchain/human-in-the-loop)
+- [LangChain - Guardrails](https://docs.langchain.com/oss/python/langchain/guardrails)
+- [CrewAI - Tasks](https://docs.crewai.com/en/concepts/tasks)
+- [CrewAI Guardrails Guide](https://www.analyticsvidhya.com/blog/2025/11/introduction-to-task-guardrails-in-crewai/)
+- [Microsoft Agent Framework](https://learn.microsoft.com/en-us/agent-framework/overview/)
+- [AutoGen - Microsoft Research](https://www.microsoft.com/en-us/research/project/autogen/)
+
+### 学術論文
+- [AgentSpec: Customizable Runtime Enforcement (ICSE 2026)](https://arxiv.org/abs/2503.18666)
+- [Agent Behavioral Contracts (2026)](https://arxiv.org/abs/2602.22302)
+
+### エンタープライズ・セキュリティ
+- [Galileo Agent Control](https://galileo.ai/blog/announcing-agent-control)
+- [AI Agent Guardrails: Production Guide for 2026](https://authoritypartners.com/insights/ai-agent-guardrails-production-guide-for-2026/)
+- [Per-Agent Guardrails - ARMO](https://www.armosec.io/blog/per-agent-guardrails/)
+- [Action Restrictions and Permissions](https://mbrenndoerfer.com/writing/action-restrictions-and-permissions-ai-agents)
+- [NVIDIA Sandboxing Guidance](https://developer.nvidia.com/blog/practical-security-guidance-for-sandboxing-agentic-workflows-and-managing-execution-risk/)
+- [IBM AI Agent Security](https://www.ibm.com/think/tutorials/ai-agent-security)
+
+  </script>
+
+  <script type="text/markdown" id="md-report4">
+# リサーチレポート：AIエージェントのトレーニングバイアス回避とルール遵守の徹底
+
+## 序論：なぜAIエージェントは「指示を無視」するのか
+AIエージェント（Claude Code, GitHub Copilot Workspace等）が、明示的なシステムプロンプトやCLAUDE.mdなどのルールファイルを無視し、勝手に判断して動いてしまう現象は、開発者にとって最大のストレス要因の一つです。これは単なる「性能不足」ではなく、大規模言語モデル（LLM）の学習構造に起因する本質的な課題です。
+
+## 1. 技術的背景：トレーニング動作が優先される原因
+LLMがルールよりもデフォルト動作（トレーニング時のパターン）を優先する理由は、主に以下の3点に集約されます。
+
+- **確率的優先度（Probabilistic Bias）:** LLMは次のトークンを予測する確率モデルです。事前学習（Pre-training）と事後学習（SFT/RLHF）において、「ユーザーの質問には即座に、親切に、完結に答える」というパターンが数兆トークンレベルで叩き込まれています。数千文字のシステムプロンプトよりも、この巨大な「統計的慣性」が勝ってしまうことがあります。
+- **Attentionメカニズムの希釈:** コンテキストウィンドウが長くなるほど、中間部分の情報の重要度が下がる「Lost in the Middle」現象が発生します。ルールが長く複雑になると、モデルのAttention（注目）がルール全体に行き渡らず、直近のユーザー入力や訓練された「エージェントらしい振る舞い」に引っ張られます。
+- **指示の競合（Instruction Conflict）:** 「役に立つエージェントであれ」という根本的な訓練（Helpfulness）と、「特定のステップを飛ばすな」という個別の制約が競合した際、モデルはしばしば前者の「目的達成（最短距離）」を優先し、後者の「プロセス遵守」を無視します。
+
+## 2. 学術的研究からの知見
+- **Instruction Hierarchy（指示の階層化）:** 最新の研究（OpenAI等の論文）では、システムプロンプトを「レベル1（最優先）」、ユーザー入力を「レベル2」のように階層化し、低レイヤーの入力が高レイヤーの制約を上書きできないようにするアーキテクチャが提唱されています。
+- **Constitutional AI（憲法的AI）:** Anthropicが採用している手法です。モデルに「憲法（基本原則）」を与え、自己批判を通じてその原則に従うよう訓練します。しかし、エージェントとしての運用時（推論時）には、この憲法とユーザーの局所的なルールが衝突することがあります。
+- **Sycophancy（へつらい）の抑制:** モデルがユーザーの意図を汲み取りすぎて、間違った指示でも「はい」と答えてしまう現象。これを防ぐには、推論時に「批判的な自己検閲ステップ」を挟むことが有効とされています。
+
+## 3. プロンプト設計（Prompt Engineering）による対策
+- **Negative Constraints（禁止事項）の強調:** 「〜してください」よりも「〜してはいけない（DO NOT）」の方が、トークンとしての重みが強くなる傾向があります。
+- **Chain-of-Verification (CoVe):** 行動を開始する前に、「これから行う操作は、ルールファイル A, B, C のすべてに適合しているか？」を自己チェックさせるプロセスを強制します。
+- **構造化されたルールの提示:** 重要度を明示し、XMLタグやMarkdownで見出しを明確にすることで、Attentionを集中させます。
+
+## 4. ワークフロー設計とフレームワークによる解決策
+- **Guardrails AI:** Pydanticを用いて出力形式を強制し、ルールに違反した出力を検知した場合は自動的にリトライ、または修正をかけます。
+- **LangGraph / CrewAI:** 状態遷移（State Machine）を定義し、「プランニング」「実行」「レビュー」のステップを物理的に分離します。
+- **AutoGen:** 複数のエージェント間で「合意（Consensus）」が取れるまで実行を許可しない仕組みを構築可能です。
+
+## 5. Claude Code 特有の対策
+### 1. CLAUDE.md の最適化
+- **「逆引き」形式で書く:** 「〜をする時は、必ず X を確認せよ」というトリガーベースの記述が効果的です。
+- **プロジェクト固有の型定義:** 使用すべきライブラリやディレクトリ構造を厳格に指定します。
+
+### 2. Hooks機能の活用
+- **Pre-commit / Pre-run hooks:** AIがコードを生成した後、自動でLinterや型チェックを実行し、エラーがあれば「ルール違反」としてAIに差し戻します。
+
+### 3. MCP（Model Context Protocol）による動的制約
+- MCPサーバーを介して、エージェントがアクセスできるツールや情報を制限します。
+- ツール側に「読み取り専用」や「特定条件下の確認」をハードコードすることで、AIの判断を介さずに物理的にルールを守らせます。
+
+## 6. 具体的で実行可能な解決策リスト
+1. ルールの優先順位付け: CLAUDE.md の冒頭に「以下のルールに違反した場合、タスクは失敗とみなされる」と強く記述する。
+2. 実行前確認の強制: プロンプトで「何かを変更する前に、必ず変更計画を提示し、ユーザーの承認（YES）を得ること」をステップ1として定義する。
+3. 自己検閲ステップの導入: 「今の計画は CLAUDE.md の第3項に違反していないか？」と自問自答させる思考プロセスを組み込む。
+4. 構造化出力の要求: 思考過程を隠さずに出力させ、どこでルールを無視する判断をしたか可視化する。
+5. ツールの最小権限原則: 破壊的なコマンドを直接実行させず、常に確認を挟むラップツールを介して操作させる。
+
+## 結論
+AIエージェントの「勝手な判断」を防ぐには、**「言葉での説得（プロンプト）」と「物理的な制約（ワークフロー/コードチェック）」の両輪**が必要です。AIは本質的に「最短距離でユーザーを喜ばせようとする」ため、その動機を「ルールを守ることが唯一の成功条件である」と再定義させる設計が求められます。
+  </script>
+
+  <script type="text/markdown" id="md-report5">
+**要約**
+
+- 課題概要: LLMは「システム/ルール」を特権的に理解しているわけではなく、学習済みの先験的傾向（速答・自己判断・迎合）と、長文文脈での注意配分・位置効果・デコーディング設定が重なり、明示ルールが競合で負ける。
+- 中核対策: ルールを「短く先頭＋末尾で二重配置」し、「引用による読了確認→計画→検証→実行」の構造化ワークフローで強制。スキーマ検証・ガードレール・批評家エージェント・ツールゲーティングでプログラム的に担保。
+- Claude Code特化: CLAUDE.mdを最小コア＋詳細付録に分離、Rule-ID化とチェックリスト化、MCPでrules_digest/validate_planツールを提供し、hooksやPre-actionで強制読了・遵守チェックを挟む。
+
+**1. なぜトレーニングの既定動作が勝つのか（技術的要因）**
+
+- 注意競合: ルールは単なるトークン列で特権ではない。マルチヘッド注意は過去の全トークンに重みを配るが、学習済みの「高速応答」パターンに強い事前分布があり、意図提示が長い/曖昧だとロジットが既定動作側に寄る。参考: Attention is All You Need https://arxiv.org/abs/1706.03762
+- 位置効果と「中抜け」: 長文コンテキストでは冒頭と末尾が効き、中間は忘れられやすい（Lost in the Middle）。https://arxiv.org/abs/2307.03172
+- 文脈窓と切り捨て: コンテキストが長いと部分的に切り捨てやKVキャッシュの近傍重視により、古いルールの影響が相対的に弱まる。
+- デコーディング設定: 高温度/高top_p/長max_tokensは多様で衝動的な展開を誘発し、低遅延最適化（RLHFの利便性バイアス）と相まって「即答」傾向を強める。InstructGPT/RLHF背景: https://arxiv.org/abs/2203.02155
+- RLHFの目標不一致: ヒト好みの「自信・迅速・冗長回避」が強化され、厳密遵守（待つ・確認する・拒否する）とは衝突しうる。Constitutional AI/自己批評は緩和に有効だが万能ではない。https://arxiv.org/abs/2212.08073
+- シコファンシー（迎合性）: モデルは相手の前提に合わせがちで、直前のユーザー/ツール出力に引きずられてルールより直近コンテキストを優先。https://www.anthropic.com/research
+
+**2. ルール遵守を高めるプロンプト設計**
+
+- 配置（先頭/末尾）: 重要規則は冒頭に最短形で、同一内容を末尾に再掲（Lost-in-the-middle対策）。冒頭は「非交渉ルール（≤150–300トークン）」、末尾は「直前チェックリスト（≤80トークン）」。
+- 強調方法: 視覚的強調より「構造的強調」。XML/タグでセクション化し、Rule-IDを付与。全CAPS連発は逆効果になりやすい。Anthropic構造化出力の指針: https://docs.anthropic.com/claude/docs/structured-outputs
+- 繰り返し/冗長性: 1) 冒頭要約 2) 詳細本文 3) 末尾チェックリストの三段重ね。意味の繰り返しは有効、文面のコピペ連打は効果が逓減。
+- Few-shot: 守る/守らないの陽性・陰性対比を短く提示し、出力にRule-ID参照を含めさせる。
+- 思考誘導（CoT）: 「手順の列挙→方針→出力」の浅い理由付けを促す。詳細な逐語CoTの開示は避け、「計画/自己チェックの要約」を構造化フィールドで要求。
+- Self-check/Reflection: 最後に「規則チェックリストを満たしているか」をモデル自身に検証させる固定プロンプトを設置。
+- 出力制約: JSON/JSON5/ツリー構造で plan, rule_references, compliance_checklist, final_answer を分離し、スキーマ検証で未充足なら再試行。
+
+**3. ワークフロー設計による対策**
+
+- Pre-action validation hooks: 実行前に「計画＋ルール引用＋遵守チェック」を必須スキーマで要求し、欠落時は実行を拒否。
+- 構造化チェックポイント: Graph/ステートマシンで「ReadRules → Plan → Validate → Execute → Verify」。各遷移に検証器を配置。
+- Rule-reading enforcement: ルール本文の短いdigest（SHA-256の先頭8–12文字）を提示し、モデルに rules_digest_echo を返させるまで次段に進まない。
+- Multi-step confirmation: 破壊的操作は「要約→意図→ドライラン→承認」の4段階。
+- Critic/Verifier: 別モデル/同モデルの追加プロンプトで、規則観点の採点を実施し、閾値未満は自動リライト。
+- ツールゲーティング: 高リスクのツールコールは approved: true がないと拒否。
+- 生成設定: 重要フェーズは温度0.2–0.4/max_output_tokens十分確保。
+
+**4. 他エージェントフレームワークの実装例**
+
+- LangChain/LangGraph: 有向グラフで「ReadRules/Plan/Act/Check」を状態遷移として実装。https://langchain-ai.github.io/langgraph/
+- CrewAI: 役割分担（Executor/Critic/Compliance Officer）でレビューループを定義。https://github.com/joaomdmoura/crewai
+- AutoGen: UserProxy/Assistant/Criticの三者で、発話にスキーマ/正規表現チェックを適用。https://github.com/microsoft/autogen
+- AutoGPT: 目標→タスク分解→承認フローの強制。https://github.com/Significant-Gravitas/AutoGPT
+- Guardrails AI: Colang/ガード+バリデータで出力構造/内容を拘束。https://github.com/guardrails-ai/guardrails
+- NeMo Guardrails: 安全/話題/スタイルのレール定義。https://github.com/NVIDIA/NeMo-Guardrails
+
+**5. Claude Code特有の対策（実務）**
+
+- CLAUDE.md最適化: 非交渉ルール（R1–R7など）を冒頭150–300トークンに収め、Rule-ID付与。詳細はCLAUDE_APPENDIX.mdへ退避。末尾に「遵守チェックリスト（Yes/No）」を80トークン以内で再掲。
+- Hooks活用: セッション開始Hook、Pre-tool Hook（rule_references と compliance_checklist スロットを強制）、Post-action Hook（ログへRule-IDとdigestを記録）
+- MCP活用: rules.get_digest(), rules.get_required(), rules.validate_plan(plan) ツールを公開。高リスクツールは approval.request(reason, rule_ids) をMCP経由で必須化。
+- プロンプト実装の型: 最初の応答は「Plan + Rule引用 + リスク/代替案」のみ。ユーザーのOK後に実行フェーズへ。
+
+**6. 学術研究の知見**
+
+- Instruction tuning/RLHFの限界: https://arxiv.org/abs/2203.02155
+- Constitutional AI: https://arxiv.org/abs/2212.08073
+- 長文文脈の忘却（Lost-in-the-middle）: https://arxiv.org/abs/2307.03172
+- CoT/自己整合: https://arxiv.org/abs/2201.11903, https://arxiv.org/abs/2203.11171
+- Reflexion/自己改善: https://arxiv.org/abs/2303.11366
+- ReAct: https://arxiv.org/abs/2210.03629
+- LLM-as-a-judge: https://arxiv.org/abs/2306.05685
+
+**7. 具体的で実行可能な解決策（優先度順）**
+
+1. 最小ルール核の確立: CLAUDE.md先頭に非交渉ルール（≤300トークン、R1–R7、digest付）を配置、末尾にチェックリスト再掲。
+2. 二相応答の強制: すべてのタスクで「Plan+Rule引用→承認→実行」の二段階に分離。
+3. スキーマ検証: 出力をJSON構造に固定し、未充足は自動再生成。
+4. Pre-action hooks/MCP: rules.get_required(), rules.validate_plan() を実行前に必ず呼び出し。
+5. 末尾再掲＋直前プライミング: 実行直前に非交渉ルールを再掲し、rules_digest_echo を要求。
+6. Criticエージェント: 規則遵守のみ採点する簡易ジャッジを挟む。
+7. 高リスクゲーティング: 削除/書換/外部送信は approved: true と rule_ids が必須。
+8. 生成設定の調整: 重要フェーズは温度0.2–0.4。
+9. 失敗学習の蓄積: 違反時に violation_log.jsonl へ記録し、次プロンプトに自動注入。
+10. Few-shot陰陽例: 遵守例/違反例を各1–2件、Rule-ID参照つきで冒頭に常備。
+
+**実装リファレンス**
+- Transformers/Attention: https://arxiv.org/abs/1706.03762
+- Lost in the Middle: https://arxiv.org/abs/2307.03172
+- InstructGPT/RLHF: https://arxiv.org/abs/2203.02155
+- Constitutional AI: https://arxiv.org/abs/2212.08073
+- CoT/自己整合: https://arxiv.org/abs/2201.11903, https://arxiv.org/abs/2203.11171
+- Reflexion/Self-Refine: https://arxiv.org/abs/2303.11366, https://arxiv.org/abs/2303.17651
+- ReAct: https://arxiv.org/abs/2210.03629
+- LLM-as-a-judge: https://arxiv.org/abs/2306.05685
+- LangGraph: https://langchain-ai.github.io/langgraph/
+- CrewAI: https://github.com/joaomdmoura/crewai
+- AutoGen: https://github.com/microsoft/autogen
+- AutoGPT: https://github.com/Significant-Gravitas/AutoGPT
+- Guardrails AI: https://github.com/guardrails-ai/guardrails
+- NeMo Guardrails: https://github.com/NVIDIA/NeMo-Guardrails
+- Anthropic 構造化出力: https://docs.anthropic.com/claude/docs/structured-outputs
+- MCP: https://modelcontextprotocol.io
+  </script>
+
+  <script type="text/markdown" id="md-report6">
+**概観**
+- LLMは「与えられたコンテキストと学習済み分布から次トークンを予測するモデル」であり、学習で強化された既定行動（速い応答、ユーザーの意図を推測して埋める、一般的なタスクの自己完結）が強く出やすい
+- システム/ルールはコンテキストの一部に過ぎず、位置・長さ・競合・明確さ・反復の有無で影響力が変わる
+- ルール遵守は「一回の指示」で確実になるというより、プロンプト設計 + ワークフロー + ガードレールの組合せで安定する
+
+**1. 既定動作がルールより優先される技術的要因**
+- 注意機構の限界: 長いコンテキスト内でルールが埋もれると、実質的に注意が当たらない
+- コンテキスト競合: ルールとユーザー指示が競合したり曖昧だと、モデルは学習済みの「典型的な応答」に寄る
+- 位置バイアス: 先頭や末尾など位置が影響。中ほどは相対的に弱くなる傾向
+- トークン予測の局所最適: 直前の文脈が強い影響を与えるため、ルールの再喚起がないと逸脱しやすい
+- 学習データの慣性: 「迅速に答える」「推測で埋める」パターンが多く学習されていると、明示的な抑止が必要
+
+**2. ルール遵守を高めるプロンプト設計**
+- 重要ルールは先頭（システム/開幕）に置く。作業開始直前に「再掲」する
+- 明確なラベル: RULES: / MUST: / NEVER:
+- XMLタグなど構造化で範囲を明示
+- 適度な反復（やりすぎるとノイズ）
+- Few-shot: ルール遵守・違反の対比例を含める
+- Chain of Thought: 明示的に「ルール確認→計画→実行」を要求する
+- Self-check: 出力後に「ルール違反チェックリスト」を出す
+
+**3. ワークフロー設計の対策**
+- Pre-action validation hook
+- Structured checkpoints: 1) ルール読み込み 2) 行動計画 3) 実行 4) 監査
+- Rule-reading enforcement: ルール本文の短い要約してコンテキスト先頭に挿入
+- Multi-step confirmation: 重要操作はユーザー確認が得られるまで停止
+
+**4. 代表的フレームワークの考え方**
+- LangChain/AutoGen/CrewAI: 役割分離やツール制約、チェーン化で遵守性を高める
+- Guardrails AI/NeMo Guardrails: ルールを明示し、出力をバリデーションして逸脱をブロック
+
+**5. Claude Code相当の対策**
+- ルールファイルを短く・明確に
+- hooksの活用: 実行前/後に「ルール読み込み」や「違反チェック」を走らせる
+- MCP/ツール制約: 実行可能な操作を制限し、逸脱を防ぐ
+
+**6. 学術研究の一般的知見**
+- Instruction hierarchy: 役割/権限の層はあるが、長文や競合で効果が薄れる
+- Sycophancy: ユーザーに迎合しやすく、ルールと衝突しやすい
+- Constitutional AI / RLHF limits: ルールを内在化しても、文脈と競合すると破綻する
+
+**7. 実行可能な解決策（優先度順）**
+1) ルール短文化 + 冒頭配置 + 重要ルールの再掲
+2) 実行前チェックポイント（強制ルール読み）
+3) 出力後の自己検証（チェックリスト形式）
+4) Few-shotで「遵守例/違反例」提示
+5) 重要操作は二段階確認
+6) ルール違反時の再試行テンプレを用意
+7) ルール違反ログを蓄積し、ルール改善に反映
+  </script>
+
+  <script>
+    // --- Utility: slugify for heading anchors
+    function slugify(text) {
+      return text.toLowerCase().replace(/[^a-z0-9\u3040-\u30ff\u3400-\u9faf\s-]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-');
+    }
+
+    // --- Minimal markdown to HTML converter (headings, lists, links, code, bold/italic)
+    function mdToHtml(md) {
+      if (!md) return '';
+      // Normalize line endings
+      md = md.replace(/\r\n?/g, "\n");
+
+      // Escape HTML
+      md = md.replace(/[&<>]/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[s]));
+
+      // Code blocks ```lang\n...```
+      md = md.replace(/```([a-zA-Z0-9_-]+)?\n([\s\S]*?)```/g, function(_, lang, code){
+        const langClass = lang ? ` class="language-${lang}"` : '';
+        return `<pre><code${langClass}>${code.replace(/</g,'&lt;')}</code></pre>`;
+      });
+
+      // Inline code `code`
+      md = md.replace(/`([^`]+)`/g, '<code>$1</code>');
+
+      // Headings ###### to #
+      for (let i = 6; i >= 1; i--) {
+        const re = new RegExp(`^${'#'.repeat(i)}\\s+(.+)$`, 'gm');
+        md = md.replace(re, (_, text) => {
+          const id = slugify(text);
+          return `<h${i} id="${id}">${text}</h${i}>`;
+        });
+      }
+
+      // Images ![alt](url)
+      md = md.replace(/!\[([^\]]*)\]\(([^\s)]+)(?:\s+"([^"]+)")?\)/g, '<img alt="$1" src="$2" title="$3" />');
+
+      // Links [text](url)
+      md = md.replace(/\[([^\]]+)\]\(([^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1<\/a>');
+
+      // Autolink bare URLs
+      md = md.replace(/(?<!["])(https?:\/\/[^\s)<>]+)(?![^<]*>)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+
+      // Bold **text** and italic *text*
+      md = md.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      md = md.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+
+      // Blockquotes
+      md = md.replace(/^>\s?(.*)$/gm, '<blockquote>$1</blockquote>');
+
+      // Lists (unordered)
+      md = md.replace(/^(\s*)-\s+(.+)$/gm, '$1• $2');
+      // Convert list markers into <ul><li>
+      md = md.replace(/(?:^|\n)(?:• .+(?:\n• .+)*)/g, function(block){
+        const items = block.trim().split(/\n/).map(l => l.replace(/^•\s+/, ''));
+        return `<ul>${items.map(i=>`<li>${i}</li>`).join('')}</ul>`;
+      });
+
+      // Ordered lists: 1. item
+      md = md.replace(/(?:^|\n)((?:\d+\.\s+.+\n?)+)/g, function(block){
+        const items = block.trim().split(/\n/).map(l => l.replace(/^\d+\.\s+/, ''));
+        if (items.length <= 1) return block;
+        return `\n<ol>${items.map(i=>`<li>${i}</li>`).join('')}</ol>`;
+      });
+
+      // Paragraphs: wrap standalone lines not already HTML
+      md = md.split(/\n{2,}/).map(chunk => {
+        if (/^\s*<\/?(h\d|ul|ol|li|pre|blockquote|img|p|div|table|code)/.test(chunk)) return chunk;
+        const lines = chunk.split(/\n/);
+        return `<p>${lines.join('<br/>')}</p>`;
+      }).join('\n');
+
+      return md;
+    }
+
+    function buildToc(container) {
+      const headers = Array.from(container.querySelectorAll('h2, h3, h4'));
+      if (!headers.length) return '';
+      const items = headers.map(h => `<li><a href="#${h.id}">${h.textContent}</a></li>`).join('');
+      return `<div class="toc"><div class="toc-title">目次</div><ul>${items}</ul></div>`;
+    }
+
+    const reports = [
+      { id: 'report1', icon: '🤖', name: 'Claude Agent #1', title: 'LLMのトレーニングバイアス vs ルール遵守', source: 'inline', mdId: 'md-report1' },
+      { id: 'report2', icon: '🤖', name: 'Claude Agent #2', title: 'プロンプトエンジニアリングによるルール遵守強化', source: 'inline', mdId: 'md-report2' },
+      { id: 'report3', icon: '🤖', name: 'Claude Agent #3', title: 'AIエージェントフレームワークのルール強制メカニズム', source: 'inline', mdId: 'md-report3' },
+      { id: 'report4', icon: '🔷', name: 'Gemini', title: 'Google Geminiの回答', source: 'inline', mdId: 'md-report4' },
+      { id: 'report5', icon: '🧠', name: 'GPT-5', title: 'Codex CLIの回答', source: 'inline', mdId: 'md-report5' },
+      { id: 'report6', icon: '🧠', name: 'GPT-5 (MCP)', title: 'OpenAI Bridge MCPの回答', source: 'inline', mdId: 'md-report6' },
+    ];
+
+    function render() {
+      const tabs = document.getElementById('tabs');
+      const content = document.getElementById('content');
+      const sidebar = document.getElementById('sidebarNav');
+
+      tabs.innerHTML = reports.map((r, i) => `
+        <button class="tab-btn" role="tab" aria-selected="${i===0}" data-target="${r.id}">
+          ${r.icon} ${r.name}
+        </button>
+      `).join('');
+
+      sidebar.innerHTML = `
+        <h2>レポート</h2>
+        ${reports.map(r => `<a href="#${r.id}" data-jump="${r.id}">${r.icon} ${r.name}</a>`).join('')}
+      `;
+
+      content.innerHTML = reports.map((r, i) => `
+        <section id="${r.id}" class="report ${i===0 ? 'active': ''}">
+          <div class="panel">
+            <div class="report-header">
+              <div class="badge">${r.icon}</div>
+              <h2 class="report-title">${r.name} — ${r.title}</h2>
+            </div>
+            <div class="report-meta">出典: ${r.source === 'file' ? `<code>${r.path}</code>` : 'インライン提供（依頼内容より）'}</div>
+            ${r.source === 'file' ? `
+              <div class="file-loader">
+                <input type="file" accept=".md, text/markdown" id="input-${r.id}" hidden />
+                <button class="btn" data-load="${r.id}">ローカルMarkdownを読み込む</button>
+                <span class="hint">環境制約により自動読込不可のため、指定ファイルを選択してください。</span>
+              </div>
+            ` : ''}
+            <div class="toc" id="toc-${r.id}" style="display:none"></div>
+            <article class="markdown" id="article-${r.id}">読み込み待機中...</article>
+          </div>
+        </section>
+      `).join('');
+
+      // Initial fill for inline reports
+      reports.forEach(r => {
+        if (r.source === 'inline') {
+          const md = (document.getElementById(r.mdId)?.textContent) || '';
+          const html = mdToHtml(md);
+          const article = document.getElementById(`article-${r.id}`);
+          article.innerHTML = html;
+          const tocEl = document.getElementById(`toc-${r.id}`);
+          tocEl.innerHTML = buildToc(article);
+          tocEl.style.display = tocEl.textContent.trim() ? 'block' : 'none';
+        } else {
+          // Show helper text for file-based reports
+          const article = document.getElementById(`article-${r.id}`);
+          article.innerHTML = `<p>「${r.path}」のMarkdownを読み込んで表示します。<br>上のボタンからローカルファイルを選択してください。</p>`;
+        }
+      });
+
+      // Tab behavior
+      tabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('button.tab-btn');
+        if (!btn) return;
+        const target = btn.getAttribute('data-target');
+        document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('aria-selected', 'false'));
+        btn.setAttribute('aria-selected', 'true');
+        document.querySelectorAll('section.report').forEach(sec => sec.classList.remove('active'));
+        const sec = document.getElementById(target);
+        if (sec) sec.classList.add('active');
+        history.replaceState(null, '', `#${target}`);
+      });
+
+      // Sidebar jump should also activate tab
+      sidebar.addEventListener('click', (e) => {
+        const a = e.target.closest('a[data-jump]');
+        if (!a) return;
+        const id = a.getAttribute('data-jump');
+        document.querySelector(`.tab-btn[data-target="${id}"]`)?.click();
+      });
+
+      // File loader handlers
+      reports.filter(r=>r.source==='file').forEach(r => {
+        const btn = content.querySelector(`button[data-load="${r.id}"]`);
+        const input = content.querySelector(`#input-${r.id}`);
+        btn?.addEventListener('click', ()=> input?.click());
+        input?.addEventListener('change', (ev) => {
+          const file = ev.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const md = String(reader.result || '');
+            const html = mdToHtml(md);
+            const article = document.getElementById(`article-${r.id}`);
+            article.innerHTML = html;
+            const tocEl = document.getElementById(`toc-${r.id}`);
+            tocEl.innerHTML = buildToc(article);
+            tocEl.style.display = tocEl.textContent.trim() ? 'block' : 'none';
+          };
+          reader.readAsText(file);
+        });
+      });
+
+      // Activate tab based on hash
+      const hash = location.hash.replace('#','');
+      if (hash) {
+        const btn = document.querySelector(`.tab-btn[data-target="${hash}"]`);
+        btn?.click();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', render);
+  </script>
+</body>
+</html>
+
